@@ -266,7 +266,7 @@ export function createBattleView(canvas,battle,{onFrame}) {
       if(state.phase==='melee'){
         // Golden reticle brackets mark the actual vulnerable body bounds.
         const boss=state.boss,x=boss.x*width,y=boss.y*height;
-        const rx=boss.rx*width,ry=boss.ry*height;
+        const rx=boss.hitRx*width,ry=boss.hitRy*height;
         ctx.strokeStyle='rgba(255,225,157,'+(.58+.25*Math.sin(seconds*4))+')';
         ctx.lineWidth=2;
         for(let i=0;i<4;i++){

@@ -76,10 +76,11 @@ export function bindInput(canvas, scene, callbacks) {
       const cleanup = await startHandInput(camera, {
         ...handAssets,
         signal: attempt.signal,
+        gestureMode: callbacks.gestureMode,
         onTracking: visible => {
           if (attempt !== cameraAbort) return;
           fingerVisible = visible;
-          callbacks.onStatus(visible ? '已找到食指。快速划动，再稍停或收指。' : '伸直食指，找到画面上的光点。');
+          callbacks.onStatus(visible ? '已找到食指。划过目标，再稍停或收指。' : '伸直食指，找到画面上的光点。');
         },
         onPreview: (a, b) => { if (pointerId === null) scene.previewStroke(a, b); },
         onEnded: msg => {

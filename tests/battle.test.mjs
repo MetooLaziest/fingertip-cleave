@@ -125,3 +125,55 @@ test('a recent projectile position can be intercepted, but its entire earlier fl
   assert.equal(strike(game, earlier.x, oldY).kind, 'miss');
   assert.equal(strike(game, earlier.x, y).kind, 'block');
 });
+
+test('a short stroke clips the glow on narrow and wide screens, while taps and clear misses do nothing', () => {
+  for (const aspect of [.72, 2.1]) {
+    const game = createBattle();
+    game.setAspect(aspect);
+    game.start();
+    game.tick(1.5);
+    const {x,y,r} = game.state.projectiles[0];
+    const cut = (offset, length) => game.slash(
+      point(x - length / (2 * aspect), y + r + offset),
+      point(x + length / (2 * aspect), y + r + offset));
+    assert.equal(cut(.019, .003).kind, 'miss');
+    assert.equal(cut(.05, .045).kind, 'miss');
+    assert.equal(cut(.019, .045).kind, 'block');
+  }
+});
+
+test('last-moment swipes can intercept a visible ember at the impact line before damage is applied', () => {
+  for (const intercept of [true, false]) {
+    const game = createBattle();
+    game.start();
+    game.tick(.45 + 2.6 + .08);
+    const shot = game.state.projectiles[0];
+    assert.equal(shot.progress, 1);
+    assert.equal(game.state.playerHp, PLAYER_HP);
+    if (intercept) assert.equal(strike(game, shot.x, shot.y).kind, 'block');
+    game.tick(.05);
+    assert.equal(game.state.playerHp, intercept ? PLAYER_HP : PLAYER_HP - 1);
+    assert.equal(strike(game, shot.x, shot.y).kind, 'miss');
+  }
+});
+
+test('a short slash grazing the outer melee reticle deals one hit, but empty space still misses', () => {
+  for (const aspect of [.72, 2.1]) {
+    const game = createBattle();
+    game.setAspect(aspect);
+    game.start();
+    for (let step = 0; step < STEPS; step++) {
+      clearVolley(game);
+      game.advance();
+    }
+    const {x,y,rx} = game.state.boss;
+    const cut = margin => {
+      const aimX = x + rx + margin / aspect;
+      return game.slash(point(aimX, y - .023), point(aimX, y + .023));
+    };
+    assert.equal(cut(.045).kind, 'miss');
+    assert.equal(cut(.017).kind, 'damage');
+    assert.equal(cut(.017).kind, 'miss');
+    assert.equal(game.state.bossHp, BOSS_HP - 1);
+  }
+});

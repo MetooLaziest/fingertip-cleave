@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSwipeDetector } from '../hand-input.mjs';
 
-function recorder() {
+function recorder(gestureMode) {
   const strokes = [], previews = [];
   const detector = createSwipeDetector(
     (start, end) => strokes.push([start, end]),
-    (start, end) => previews.push([start, end])
+    (start, end) => previews.push([start, end]),
+    gestureMode
   );
   const push = (x, t, y = 0.5) => detector.push({ x, y }, t);
   return { detector, strokes, previews, push };
@@ -90,4 +91,31 @@ test('cooldown prevents a double cut while allowing a new intentional swipe', ()
   swipeRight(r, 650);
   r.detector.release(850);
   assert.equal(r.strokes.length, 2);
+});
+
+test('battle accepts short cuts, moderate sweeps and arcs that practice filters out', () => {
+  const samples = [
+    [[.2,.5], [.24,.5], [.28,.5], [.31,.5]],
+    [[.2,.5], [.226,.5], [.244,.5], [.262,.5], [.28,.5], [.298,.5], [.316,.5], [.334,.5]],
+    [[.2,.5], [.25,.45], [.30,.42], [.35,.45], [.4,.5]]
+  ];
+  for (const points of samples) {
+    for (const mode of ['battle', 'practice']) {
+      const r = recorder(mode);
+      points.forEach(([x,y], i) => r.push(x, i * 50, y));
+      r.detector.release(points.length * 50);
+      assert.equal(r.strokes.length, mode === 'battle' ? 1 : 0);
+    }
+  }
+});
+
+test('battle still rejects drift, jitter and a swipe that returns to its start', () => {
+  const r = recorder('battle');
+  for (let i = 0; i < 20; i++) r.push(.35 + .014 * (i % 2), i * 33);
+  for (let i = 0; i < 30; i++) r.push(.35 + .008 * i, 660 + i * 33);
+  r.detector.release(1650);
+  swipeRight(r, 1800);
+  for (let i = 1; i <= 5; i++) r.push(.75 - i * .10, 1965 + i * 33);
+  r.detector.release(2150);
+  assert.equal(r.strokes.length, 0);
 });

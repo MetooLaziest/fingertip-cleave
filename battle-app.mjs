@@ -18,7 +18,7 @@ let paused = false;
 let previous = '';
 const phases = {
   ready: ['准备', '可先开启摄像头，或直接拖动鼠标、手指试玩。'],
-  ranged: ['防守', '划过迎面飞来的光弹，在它撞到你之前将它击碎。'],
+  ranged: ['防守', '划过飞弹边缘的光晕，就能把它击碎。'],
   tired: ['巨兽疲劳', '现在安全。向上划，或点「前进一步」。'],
   melee: ['近战', '已经贴近巨兽！连续划过它的身体，每一划扣一格生命。'],
   won: ['挑战成功', '巨兽已被击败。'],
@@ -68,6 +68,7 @@ function setPaused(value) {
 }
 
 const input = bindInput(canvas, view, {
+  gestureMode: 'battle',
   onStatus: message => { status.textContent = message; },
   onCameraPreparing: () => setPaused(true),
   onCameraEnded: () => setPaused(true),

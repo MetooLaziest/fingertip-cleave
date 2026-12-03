@@ -5,6 +5,11 @@ export const PLAYER_HP = 5;
 export const BOSS_HP = 5;
 
 const FLIGHT = 2.6;
+// A finished camera stroke arrives after the fingertip pauses. Keep the ember
+// visible at the impact line just long enough to accept a last-moment parry.
+const IMPACT_GRACE = 0.12;
+const SWIPE_LOOKBACK = 0.20;
+const BODY_MARGIN = 0.025;
 const FIRST_SHOT = 0.45;
 const SHOT_INTERVAL = 1.38;
 const LANES = [0.30, 0.72, 0.43, 0.65, 0.24, 0.58, 0.78, 0.37];
@@ -16,11 +21,9 @@ function distanceSquaredToSegment(ax, ay, bx, by, x, y) {
   return (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2;
 }
 
-// Match the last 120 ms of flight: the finger recognizer briefly waits for
-// the hand to stop before delivering a finished stroke. Our projectiles fly in
-// straight lines; their nearest approach is a crossing or one of four end caps.
-function hitsProjectile(a, b, shot, aspect) {
-  const p = Math.max(0, shot.progress - 0.12 / FLIGHT);
+// Test the recent flight segment, including its end caps, against the swipe.
+function hitsProjectile(a, b, shot, aspect, now) {
+  const p = Math.max(0, Math.min(1, (now - shot.born - SWIPE_LOOKBACK) / FLIGHT));
   const travel = p * (0.67 + 0.33 * p);
   const cx = (shot.fromX + (shot.toX - shot.fromX) * travel) * aspect;
   const cy = shot.fromY + (0.91 - shot.fromY) * travel;
@@ -37,7 +40,9 @@ function hitsProjectile(a, b, shot, aspect) {
     distanceSquaredToSegment(ax, ay, bx, by, dx, dy),
     distanceSquaredToSegment(cx, cy, dx, dy, ax, ay),
     distanceSquaredToSegment(cx, cy, dx, dy, bx, by));
-  return near <= (shot.r + 0.012) ** 2;
+  // The soft light around the solid core is part of the target too.
+  const radius = shot.r + Math.max(0.025, 0.5 * shot.r);
+  return near <= radius ** 2;
 }
 
 function validPoint(p) {
@@ -53,9 +58,10 @@ export function createBattle() {
   function positionBoss() {
     const approach = state.steps / STEPS;
     const ry = 0.09 + 0.115 * approach;
+    const rx = Math.min(0.29, ry * 1.02 / aspect);
     Object.assign(state.boss, {
       x: 0.5, y: 0.35 + 0.14 * approach,
-      rx: Math.min(0.29, ry * 1.02 / aspect), ry,
+      rx, ry, hitRx: rx + BODY_MARGIN / aspect, hitRy: ry + BODY_MARGIN,
     });
   }
 
@@ -114,12 +120,13 @@ export function createBattle() {
     if (state.phase !== 'ranged') return;
     while (shotsLeft && nextShot <= state.time) emit();
     state.projectiles = state.projectiles.filter(shot => {
-      const p = (state.time - shot.born) / FLIGHT;
-      if (p >= 1) {
+      const age = state.time - shot.born;
+      if (age >= FLIGHT + IMPACT_GRACE) {
         state.playerHp = Math.max(0, state.playerHp - 1);
         return false;
       }
       // Slight acceleration makes the expanding ember read as incoming.
+      const p = Math.min(1, age / FLIGHT);
       const travel = p * (0.67 + 0.33 * p);
       shot.progress = p;
       shot.x = shot.fromX + (shot.toX - shot.fromX) * travel;
@@ -137,7 +144,7 @@ export function createBattle() {
     const miss = {kind: 'miss', count: 0};
     if (!validPoint(a) || !validPoint(b)) return miss;
     const dx = (b.x - a.x) * aspect, dy = b.y - a.y;
-    if (Math.hypot(dx, dy) < 0.055) return miss;
+    if (Math.hypot(dx, dy) < 0.04) return miss;
     if (state.phase === 'tired') {
       if (-dy < 0.15 || -dy < Math.abs(dx)) return miss;
       advance();
@@ -145,7 +152,7 @@ export function createBattle() {
     }
     if (state.phase === 'ranged') {
       const before = state.projectiles.length;
-      state.projectiles = state.projectiles.filter(shot => !hitsProjectile(a, b, shot, aspect));
+      state.projectiles = state.projectiles.filter(shot => !hitsProjectile(a, b, shot, aspect, state.time));
       const count = before - state.projectiles.length;
       if (!count) return miss;
       state.blocked += count;
@@ -153,10 +160,10 @@ export function createBattle() {
       return {kind: 'block', count};
     }
     if (state.phase === 'melee' && state.time - lastDamage >= 0.20) {
-      const {x, y, rx, ry} = state.boss;
+      const {x, y, hitRx, hitRy} = state.boss;
       // Scale the ellipse to a unit circle for finite-segment intersection.
-      const distance = distanceSquaredToSegment((a.x - x) / rx, (a.y - y) / ry,
-        (b.x - x) / rx, (b.y - y) / ry, 0, 0);
+      const distance = distanceSquaredToSegment((a.x - x) / hitRx, (a.y - y) / hitRy,
+        (b.x - x) / hitRx, (b.y - y) / hitRy, 0, 0);
       if (distance > 1) return miss;
       lastDamage = state.time;
       state.bossHp--;

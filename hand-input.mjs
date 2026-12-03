@@ -6,12 +6,14 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // Distances are fractions of the full play surface; times are frame timestamps in ms.
 // Keep the start speed higher than the continuation speed so aiming doesn't start a cut.
-const START_SPEED = 0.60;
-const CONTINUE_SPEED = 0.28;
+const PRACTICE_SWIPE = { startSpeed: 0.60, continueSpeed: 0.28, averageSpeed: 0.42, minSpan: 0.13, straightness: 0.80 };
+// Small corrections are common when aiming at a moving projectile.
+const BATTLE_SWIPE = { startSpeed: 0.48, continueSpeed: 0.25, averageSpeed: 0.35, minSpan: 0.10, straightness: 0.73 };
 const PAUSE_MS = 75;
 const MAX_FRAME_GAP_MS = 150;
 
-export function createSwipeDetector(onStroke, onPreview) {
+export function createSwipeDetector(onStroke, onPreview, gestureMode) {
+  const rules = gestureMode === 'battle' ? BATTLE_SWIPE : PRACTICE_SWIPE;
   let previous = null;
   let swipe = null;
   let cooldownUntil = 0;
@@ -33,8 +35,8 @@ export function createSwipeDetector(onStroke, onPreview) {
     const span = distance(start, end);
     const duration = movedAt - start.t;
     // Reject jitter, slow drifts and gestures which turn back on themselves.
-    if (duration < 35 || duration > 650 || span < 0.13 ||
-        span < path * 0.80 || span * 1000 < duration * 0.42) return;
+    if (duration < 35 || duration > 650 || span < rules.minSpan ||
+        span < path * rules.straightness || span * 1000 < duration * rules.averageSpeed) return;
     cooldownUntil = now + 180;
     onStroke({ x: start.x, y: start.y }, { x: end.x, y: end.y });
   }
@@ -60,9 +62,9 @@ export function createSwipeDetector(onStroke, onPreview) {
       }
       if (now < cooldownUntil) return;
       const speed = step * 1000 / dt;
-      if (!swipe && speed >= START_SPEED) swipe = { start: last, end: last, path: 0, movedAt: last.t };
+      if (!swipe && speed >= rules.startSpeed) swipe = { start: last, end: last, path: 0, movedAt: last.t };
       if (!swipe) return;
-      if (speed > CONTINUE_SPEED) {
+      if (speed > rules.continueSpeed) {
         swipe.end = next;
         swipe.path += step;
         swipe.movedAt = now;
@@ -83,14 +85,14 @@ function indexIsExtended(hand, aspect) {
 }
 
 export async function startHandInput(video, {
-  onPoint, onStroke, onStatus, onPreview, onTracking, onEnded, signal, assetRoot = ASSETS, modelUrl = MODEL
+  onPoint, onStroke, onStatus, onPreview, onTracking, onEnded, signal, gestureMode, assetRoot = ASSETS, modelUrl = MODEL
 }) {
   if (!navigator.mediaDevices?.getUserMedia)
     throw new Error("浏览器无法使用摄像头。请通过 localhost 或 HTTPS 打开。");
   let model, stream, frame;
   let stopped = false;
   let tracking;
-  const detector = createSwipeDetector(onStroke, onPreview);
+  const detector = createSwipeDetector(onStroke, onPreview, gestureMode);
 
   function updateTracking(active) {
     if (tracking === active) return;
@@ -184,7 +186,7 @@ export async function startHandInput(video, {
         endWithError("摄像头追踪已中断，可以重新开启。");
       }
     }
-    onStatus("伸出食指，快速划过目标后稍停");
+    onStatus("伸出食指，划过目标后稍停");
     frame = requestAnimationFrame(tick);
     return close;
   } catch (error) {
