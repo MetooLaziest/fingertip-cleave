@@ -1,95 +1,231 @@
 import {createBattle} from './battle.mjs';
 import {createBattleView} from './battle-view.mjs';
+import {createScene} from './scene.mjs';
 import {bindInput} from './input-controls.mjs';
+import {createBladeTrail} from './blade-trail.mjs';
 
-const find = id => document.getElementById(id);
-const arena = find('arena');
-const canvas = find('scene');
-const panel = find('panel');
-const startButton = find('start');
-const pauseButton = find('pause');
-const resetButton = find('reset');
-const instruction = find('instruction');
-const status = find('status');
+const el = id => document.getElementById(id);
+const arena = el('arena'), panel = el('panel'), actions = el('actions');
+const cursor = el('cursor'), enableCamera = el('enable-camera');
 const battle = createBattle();
-const {state} = battle;
-let paused = false;
-let previous = '';
-const phases = {
-  ready: ['准备', '可先开启摄像头，或直接拖动鼠标、手指试玩。'],
-  ranged: ['防守', '划过飞弹边缘的光晕，就能把它击碎。'],
-  tired: ['自动前进', '巨兽正在喘息，你趁机靠近一步。'],
-  melee: ['近战', '已经贴近巨兽！连续划过它的身体，每一划扣一格生命。'],
-  won: ['挑战成功', '巨兽已被击败。'],
-  lost: ['挑战结束', '生命耗尽。再试一次，在飞弹撞到你之前将它划破。']
+const blade = createBladeTrail(el('blade'));
+const fromPractice = new URLSearchParams(location.search).get('mode') === 'training';
+let screen = 'boot', mode, view, cuts = 0;
+let cameraReady = false, opening = false, recovery = null;
+let firstVisit = true, chosenButton = null, missingSince = null;
+
+const choices = {
+  training: ['切塔训练', '练习横划与斜切'],
+  battle: ['守塔巨兽', '拦截飞弹，逼近巨兽'],
+  resume: ['继续游戏'], restart: ['重新开始'],
+  menu: ['返回主菜单'], 'camera-off': ['关闭摄像头'],
+};
+const orders = {
+  ranged: '划过飞弹的光晕，拦下攻击',
+  tired: '巨兽喘息，自动向前迈步',
+  melee: '已进入近战，直接划过巨兽',
 };
 
-function playing() {
-  return state.phase === 'ranged' || state.phase === 'tired' || state.phase === 'melee';
-}
-
-function sync() {
-  const {phase, steps, playerHp, bossHp} = state;
-  const signature = [phase, paused, steps, playerHp, bossHp].join('/');
-  if (signature === previous) return;
-  previous = signature;
+function updateBattle() {
+  const {phase, steps, playerHp, bossHp} = battle.state;
   arena.dataset.phase = phase;
-  arena.dataset.paused = String(paused);
-  find('steps').textContent = steps;
-  find('player-hp').textContent = playerHp;
-  find('boss-hp').textContent = bossHp;
-  find('phase-name').textContent = paused ? '暂停' : phases[phase][0];
-  instruction.textContent = paused ? '准备好后继续。' : phases[phase][1];
-  pauseButton.disabled = !playing();
-  pauseButton.textContent = paused ? '继续' : '暂停';
-  resetButton.disabled = phase === 'ready';
-  panel.hidden = playing() && !paused;
-  if (!panel.hidden) {
-    const terminal = phase === 'won' || phase === 'lost';
-    find('panel-title').textContent = paused ? '战斗已暂停' : terminal ? phases[phase][0] : '迎战守塔巨兽';
-    find('panel-text').textContent = paused ? '巨兽会等你回来。' : terminal
-      ? '前进 ' + steps + ' 步，拦截 ' + state.blocked + ' 枚飞弹。'
-      : '划破飞弹，每轮结束后自动靠近。走满十步就能划击巨兽。';
-    startButton.textContent = paused ? '继续战斗' : terminal ? '再挑战一次' : '开始挑战';
+  el('steps').textContent = steps;
+  el('player-hp').textContent = playerHp;
+  el('boss-hp').textContent = bossHp;
+  if (orders[phase]) el('instruction').textContent = orders[phase];
+  if (screen === 'playing' && (phase === 'won' || phase === 'lost')) openScreen('end');
+}
+
+function mountScene(nextMode) {
+  if (nextMode === mode) return;
+  view?.destroy();
+  mode = nextMode;
+  arena.dataset.mode = mode;
+  el('scene').hidden = mode !== 'battle';
+  el('training').hidden = mode !== 'training';
+  if (mode === 'training') {
+    view = createScene(el('training'), {isPlaying: () => screen === 'playing'});
+  } else {
+    view = createBattleView(el('scene'), battle, {onFrame(dt) {
+      if (screen !== 'playing') return;
+      const {phase, playerHp} = battle.state;
+      battle.tick(dt);
+      if (phase !== battle.state.phase || playerHp !== battle.state.playerHp) updateBattle();
+    }});
   }
 }
 
-const view = createBattleView(canvas, battle, {onFrame(dt) {
-  if (!paused && playing()) { battle.tick(dt); sync(); }
-}});
-
-function setPaused(value) {
-  if (!playing() || paused === value) return;
-  paused = value;
-  input.cancelStroke();
-  sync();
+function showPanel(title, description, options) {
+  el('panel-title').textContent = title;
+  el('panel-text').textContent = description;
+  actions.replaceChildren(...options.map(action => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.action = action;
+    // Navigation is driven by the camera dwell callback. A native click never
+    // starts a second action after the menu underneath the cursor changes.
+    button.tabIndex = -1;
+    const [title, caption] = choices[action];
+    const name = document.createElement('span');
+    name.className = 'action-title';
+    name.textContent = title;
+    button.append(name);
+    if (caption) {
+      const detail = document.createElement('span');
+      detail.className = 'action-caption';
+      detail.textContent = caption;
+      button.append(detail);
+    }
+    return button;
+  }));
 }
 
-const input = bindInput(canvas, view, {
-  gestureMode: 'battle',
-  onStatus: message => { status.textContent = message; },
-  onCameraPreparing: () => setPaused(true),
-  onCameraEnded: () => setPaused(true),
+function openScreen(next, message) {
+  screen = next;
+  arena.dataset.screen = next;
+  controls.cancelStroke();
+  blade.clear();
+  missingSince = null;
+  const playing = next === 'playing';
+  const training = mode === 'training';
+  enableCamera.hidden = next !== 'boot';
+  panel.hidden = playing;
+  el('hud').hidden = el('pause').hidden = el('instruction').hidden = !playing;
+  el('hud-mode').textContent = training ? '切塔训练' : '守塔巨兽';
+  for (const id of ['hp-stat', 'step-stat', 'boss-stat']) el(id).hidden = training;
+  el('cut-stat').hidden = !training;
+  if (next === 'boot') {
+    showPanel('指尖断塔', '用食指隔空挥划。开启相机后，将指尖停在选项上，圆环填满就会选中。', []);
+  } else if (next === 'menu') {
+    showPanel('指尖断塔', '伸出食指，停在想玩的模式上。', ['training', 'battle', 'camera-off']);
+  } else if (next === 'paused') {
+    showPanel('已暂停', message || '指向「继续游戏」返回现场。', ['resume', 'restart', 'menu']);
+  } else if (next === 'end') {
+    showPanel(battle.state.phase === 'won' ? '巨兽已被击败' : '挑战结束',
+      '前进 ' + battle.state.steps + ' 步 · 拦截 ' + battle.state.blocked + ' 枚飞弹', ['restart', 'menu']);
+  } else if (training) {
+    el('pieces').textContent = cuts;
+    el('instruction').textContent = '从塔身一侧划到另一侧，切开石块';
+  } else {
+    updateBattle();
+  }
+}
+
+function startGame(nextMode) {
+  mountScene(nextMode);
+  if (mode === 'training') { cuts = 0; view.reset(); }
+  else { battle.reset(); view.effect('reset'); battle.start(); }
+  openScreen('playing');
+}
+
+function showMenu() {
+  battle.reset();
+  mountScene('battle');
+  view.effect('reset');
+  openScreen('menu');
+}
+
+function cameraClosed(message) {
+  if (screen === 'playing' || screen === 'paused') recovery = 'paused';
+  if (screen === 'end') recovery = 'end';
+  cameraReady = false;
+  el('camera').hidden = cursor.hidden = true;
+  enableCamera.disabled = false;
+  enableCamera.textContent = '开启摄像头';
+  openScreen('boot');
+  el('status').textContent = message;
+}
+
+function act(action) {
+  if (!cameraReady || document.hidden) return;
+  if (screen === 'menu') {
+    if (action === 'battle' || action === 'training') startGame(action);
+    if (action === 'camera-off') { controls.stop(); cameraClosed('摄像头已关闭。'); }
+  } else if (screen === 'playing' && action === 'pause') {
+    openScreen('paused');
+  } else if (screen === 'paused' || screen === 'end') {
+    if (action === 'resume' && screen === 'paused') openScreen('playing');
+    if (action === 'restart') startGame(mode);
+    if (action === 'menu') showMenu();
+  }
+}
+
+const controls = bindInput(arena, {
+  onAction: act,
+  onAim(action, progress) {
+    const next = action ? arena.querySelector('[data-action="' + action + '"]') : null;
+    if (chosenButton !== next) {
+      chosenButton?.classList.remove('aimed');
+      next?.classList.add('aimed');
+      chosenButton = next;
+    }
+    cursor.style.setProperty('--progress', progress);
+  },
+  onPoint(point) {
+    cursor.hidden = !point || !cameraReady;
+    if (point) {
+      missingSince = null;
+      cursor.style.left = point.x * 100 + '%';
+      cursor.style.top = point.y * 100 + '%';
+    } else if (screen === 'playing') {
+      missingSince ??= performance.now();
+      if (performance.now() - missingSince >= 1800) openScreen('paused', '暂时没有看到食指。伸出食指，停在「继续游戏」上即可回来。');
+    }
+  },
+  onPreview(a, b) {
+    if (screen === 'playing') blade.trace(a, b);
+  },
   onStroke(a, b) {
-    if (paused || !playing()) return;
-    const result = battle.slash(a, b);
-    view.effect(result.kind, a, b);
-    sync();
-  }
+    if (!cameraReady || screen !== 'playing') return;
+    if (mode === 'battle') {
+      const result = battle.slash(a, b);
+      view.effect(result.kind, a, b);
+      updateBattle();
+    } else if (view.cut(a, b) > 0) {
+      el('pieces').textContent = ++cuts;
+    }
+  },
+  onStatus: message => { el('status').textContent = message; },
+  onCameraEnded: cameraClosed,
 });
 
-function startRound() {
-  input.cancelStroke();
-  paused = false;
-  battle.reset();
-  view.effect('reset');
-  battle.start();
-  sync();
-}
+enableCamera.addEventListener('click', async () => {
+  if (opening || cameraReady) return;
+  opening = enableCamera.disabled = true;
+  enableCamera.textContent = '正在开启…';
+  // Native fullscreen needs user activation. The stage also fits the viewport
+  // on mobile browsers that do not expose fullscreen for an HTML element.
+  try {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.()?.catch(() => {});
+  } catch { /* The full-viewport layout is already active. */ }
+  const ready = await controls.start();
+  opening = enableCamera.disabled = false;
+  if (!ready) { enableCamera.textContent = '重新开启摄像头'; return; }
+  cameraReady = true;
+  el('camera').hidden = false;
+  if (recovery) {
+    const target = recovery;
+    recovery = null;
+    openScreen(target);
+  } else if (firstVisit && fromPractice && !document.hidden) {
+    startGame('training');
+  } else {
+    showMenu();
+  }
+  firstVisit = false;
+});
 
-startButton.addEventListener('click', () => { if (paused) setPaused(false); else startRound(); });
-resetButton.addEventListener('click', startRound);
-pauseButton.addEventListener('click', () => setPaused(!paused));
-document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
-window.addEventListener('pagehide', () => setPaused(true));
-sync();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  if (screen === 'playing') openScreen('paused');
+  else controls.cancelStroke();
+});
+window.addEventListener('blur', () => {
+  if (screen === 'playing') openScreen('paused');
+});
+window.addEventListener('pagehide', () => {
+  controls.stop();
+  cameraClosed('摄像头已关闭。');
+});
+mountScene('battle');
+openScreen('boot');

@@ -22,7 +22,7 @@ RUNTIME_FILES = (
     "wasm/vision_wasm_nosimd_internal.wasm",
 )
 SITE_FILES = (
-    "index.html", "practice.html", "style.css", "app.mjs", "battle-app.mjs",
+    "index.html", "practice.html", "style.css", "battle-app.mjs", "blade-trail.mjs",
     "input-controls.mjs", "hand-input.mjs", "battle.mjs", "battle-view.mjs",
     "scene.mjs", "LICENSE", "THIRD_PARTY.md",
 )

@@ -138,14 +138,14 @@ export function createHandLock() {
 }
 
 export async function startHandInput(video, {
-  onPoint, onStroke, onStatus, onPreview, onTracking, onEnded, signal, gestureMode, assetRoot = ASSETS, modelUrl = MODEL
+  onPoint, onStroke, onStatus, onPreview, onTracking, onEnded, signal, gestureMode, assetRoot = ASSETS, modelUrl = MODEL,
+  detector = createSwipeDetector(onStroke, onPreview, gestureMode)
 }) {
   if (!navigator.mediaDevices?.getUserMedia)
     throw new Error("浏览器无法使用摄像头。请通过 localhost 或 HTTPS 打开。");
   let model, stream, frame;
   let stopped = false;
   let tracking;
-  const detector = createSwipeDetector(onStroke, onPreview, gestureMode);
   const selectHand = createHandLock();
 
   function updateTracking(active) {
@@ -230,8 +230,9 @@ export async function startHandInput(video, {
           } else {
             const tip = hand.landmarks[8];
             const point = { x: Math.max(0, Math.min(1, 1 - tip.x)), y: Math.max(0, Math.min(1, tip.y)) };
-            onPoint(point);
-            detector.push(point, now);
+            // Menu selection consumes these samples before they can become a cut.
+            if (onPoint(point) === false) detector.clear();
+            else detector.push(point, now);
           }
         }
         frame = requestAnimationFrame(tick);
@@ -239,13 +240,13 @@ export async function startHandInput(video, {
         endWithError("摄像头追踪已中断，可以重新开启。");
       }
     }
-    onStatus("伸出食指，划过目标后稍停");
+    onStatus("伸出食指，将光标停在想选的项目上。");
     frame = requestAnimationFrame(tick);
     return close;
   } catch (error) {
     close();
-    if (error.name === "NotAllowedError") throw new Error("摄像头权限被拒绝，可使用鼠标或触屏划动。");
-    if (error.name === "NotFoundError") throw new Error("未找到摄像头，可使用鼠标或触屏划动。");
+    if (error.name === "NotAllowedError") throw new Error("请在浏览器的网站设置中允许摄像头，再试一次。");
+    if (error.name === "NotFoundError") throw new Error("未找到摄像头。请连接摄像头后重试。");
     throw error;
   }
 }

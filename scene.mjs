@@ -142,7 +142,7 @@ function localPoint(body,p) {
   return [x+body.c[0],y+body.c[1]];
 }
 
-export function createScene(canvas) {
+export function createScene(canvas, {isPlaying = () => true} = {}) {
   const ctx=canvas.getContext('2d');
   const backdrop=document.createElement('canvas'), bg=backdrop.getContext('2d');
   let width=0, height=0, w=1, scale=1, ratio=1;
@@ -197,7 +197,7 @@ export function createScene(canvas) {
     if (width && height) ctx.drawImage(backdrop,0,0);
     ctx.setTransform(scale*ratio,0,0,scale*ratio,width*ratio/2,0);
     for(const body of pieces) {
-      if(!body.anchor&&!body.sleep) {
+      if(isPlaying()&&!body.anchor&&!body.sleep) {
         body.vy+=570*dt;body.x+=body.vx*dt;body.y+=body.vy*dt;body.r+=body.spin*dt;
         const bottom=Math.max(...body.poly.map(p=>worldPoint(body,p)[1]));
         if(bottom>GROUND+4) {

@@ -2,43 +2,43 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#e9e5d8">
-  <title>指尖断塔 · 守塔巨兽</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142723">
+  <title>指尖断塔 · 隔空挥划</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <main class="battle">
-    <header>
-      <div><h1>守塔巨兽</h1><p>划破飞弹，趁巨兽喘息向前逼近。</p></div>
-      <a class="practice-link" href="./practice.html">切塔练习</a>
-    </header>
-    <section id="arena" data-phase="ready" aria-label="对战场地">
-      <div class="battle-hud">
-        <div><span>你的生命</span><strong><b id="player-hp">5</b><i> / 5</i></strong></div>
-        <div><span>接近巨兽</span><strong><b id="steps">0</b><i> / 10 步</i></strong></div>
-        <div><span>巨兽生命</span><strong><b id="boss-hp">5</b><i> / 5</i></strong></div>
-      </div>
-      <div class="stage">
-        <canvas id="scene" aria-label="挥划拦截飞弹，每轮结束后自动前进一步，走满十步后划过巨兽身体"></canvas>
-        <div id="panel">
-          <strong id="panel-title">迎战守塔巨兽</strong>
-          <p id="panel-text">划破飞弹，每轮结束后自动靠近。走满十步就能划击巨兽。</p>
-          <button type="button" id="start">开始挑战</button>
-        </div>
-        <video id="camera" aria-label="镜像摄像头预览" hidden muted playsinline></video>
-      </div>
-      <div class="orders">
-        <div><b id="phase-name">准备</b><span id="instruction" role="status">可先开启摄像头，或直接拖动鼠标、手指试玩。</span></div>
+  <main id="arena" data-screen="boot" data-mode="battle" aria-label="指尖断塔手势游戏">
+    <canvas id="scene" aria-label="守塔巨兽战场"></canvas>
+    <canvas id="training" aria-label="指尖切塔训练场" hidden></canvas>
+    <canvas id="blade" aria-hidden="true"></canvas>
+    <video id="camera" aria-label="前置摄像头镜像预览" muted playsinline hidden></video>
+
+    <section id="hud" aria-label="本局状态" hidden>
+      <strong id="hud-mode">守塔巨兽</strong>
+      <div id="hp-stat"><span>生命</span><b id="player-hp">5</b></div>
+      <div id="step-stat"><span>步数</span><b id="steps">0</b><small>/ 10</small></div>
+      <div id="boss-stat"><span>巨兽</span><b id="boss-hp">5</b></div>
+      <div id="cut-stat" hidden><span>切中</span><b id="pieces">0</b><small>次</small></div>
+    </section>
+
+    <button id="pause" data-action="pause" class="gesture-control" tabindex="-1" type="button" aria-label="暂停" hidden>
+      <span class="pause-bars" aria-hidden="true"></span>暂停
+    </button>
+    <p id="instruction" role="status" hidden></p>
+
+    <section id="panel" aria-labelledby="panel-title" aria-describedby="panel-text">
+      <div class="menu-content">
+        <h1 id="panel-title">指尖断塔</h1>
+        <p id="panel-text">伸出食指瞄准菜单，停留选中。挥手划过目标即可出刀。</p>
+        <div id="actions" aria-label="手势选项"></div>
+        <button id="enable-camera" type="button">开启摄像头</button>
       </div>
     </section>
-    <footer>
-      <button id="toggle" type="button">开启摄像头</button>
-      <button id="pause" type="button" disabled>暂停</button>
-      <button id="reset" type="button" disabled>重新开局</button>
-      <span id="status">鼠标或触屏可直接划动。</span>
-    </footer>
-    <p class="feedback"><a href="https://github.com/MetooLaziest/fingertip-cleave/issues/new?title=试玩反馈">反馈手感</a> · <a href="https://github.com/MetooLaziest/fingertip-cleave">源码</a> · 摄像头画面仅在本机处理</p>
+
+    <p id="status" role="status" aria-live="polite"></p>
+    <div id="cursor" aria-hidden="true" hidden></div>
+    <noscript>请启用 JavaScript 后重新打开游戏。</noscript>
   </main>
   <script type="module" src="./battle-app.mjs"></script>
 </body>
