@@ -20,17 +20,16 @@
         <div><span>巨兽生命</span><strong><b id="boss-hp">5</b><i> / 5</i></strong></div>
       </div>
       <div class="stage">
-        <canvas id="scene" aria-label="横划来袭飞弹，巨兽疲劳时向上划前进一步，走满十步后划过怪兽身体"></canvas>
+        <canvas id="scene" aria-label="挥划拦截飞弹，每轮结束后自动前进一步，走满十步后划过巨兽身体"></canvas>
         <div id="panel">
           <strong id="panel-title">迎战守塔巨兽</strong>
-          <p id="panel-text">每轮拦截一波飞弹，等巨兽疲劳，再向上划前进一步。</p>
+          <p id="panel-text">划破飞弹，每轮结束后自动靠近。走满十步就能划击巨兽。</p>
           <button type="button" id="start">开始挑战</button>
         </div>
         <video id="camera" aria-label="镜像摄像头预览" hidden muted playsinline></video>
       </div>
       <div class="orders">
         <div><b id="phase-name">准备</b><span id="instruction" role="status">可先开启摄像头，或直接拖动鼠标、手指试玩。</span></div>
-        <button id="advance" type="button" hidden>前进一步 ↑</button>
       </div>
     </section>
     <footer>

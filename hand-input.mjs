@@ -84,6 +84,59 @@ function indexIsExtended(hand, aspect) {
   return scale > 0.00005 && (ax * bx + ay * by) > 0.30 * scale;
 }
 
+// The detector's array order changes between frames. Follow the palm, which
+// stays relatively still when the fingertip draws or curls. After a brief
+// occlusion, prefer a missing cursor to a stroke drawn by the other hand.
+const HAND_LOST_MS = 650;
+
+export function createHandLock() {
+  let owner = null;
+  return function selectHand(result, aspect, now) {
+    const hands = result.landmarks.map((landmarks, index) => {
+      const wrist = landmarks[0], indexBase = landmarks[5], littleBase = landmarks[17];
+      const label = result.handedness[index]?.[0];
+      return {
+        landmarks, extended: indexIsExtended(landmarks, aspect),
+        x: (wrist.x + indexBase.x + littleBase.x) / 3,
+        y: (wrist.y + indexBase.y + littleBase.y) / 3,
+        side: label?.categoryName,
+        confident: label?.score >= 0.75
+      };
+    });
+    if (owner && now - owner.seen >= HAND_LOST_MS) owner = null;
+
+    let chosen = null;
+    if (!owner) {
+      // When both first point in the same frame, prefer the one near centre.
+      const centreDistance = hand => Math.hypot((hand.x - 0.5) * aspect, hand.y - 0.5);
+      for (const hand of hands) {
+        if (hand.extended && (!chosen || centreDistance(hand) < centreDistance(chosen))) chosen = hand;
+      }
+    } else {
+      const elapsed = now - owner.seen;
+      const reach = Math.min(0.36, 0.09 + 0.003 * elapsed);
+      let best = Infinity, second = Infinity;
+      for (const hand of hands) {
+        const gap = Math.hypot((hand.x - owner.x) * aspect, hand.y - owner.y);
+        if (gap > reach || (owner.side && hand.side !== owner.side)) continue;
+        // Low-confidence labels can flicker as the palms overlap. A confident
+        // match may travel farther; a weak match must remain close by. Even
+        // a weak opposite label is evidence against assigning that hand.
+        const uncertain = owner.side && !hand.confident;
+        if (uncertain && gap > 0.09) continue;
+        const rank = gap + (uncertain ? reach : 0);
+        if (rank < best) { second = best; best = rank; chosen = hand; }
+        else second = Math.min(second, rank);
+      }
+      if (second - best < 0.035) chosen = null;
+    }
+    if (!chosen) return null;
+    const acquired = !owner;
+    owner = { x: chosen.x, y: chosen.y, side: owner?.side ?? (chosen.confident ? chosen.side : null), seen: now };
+    return { landmarks: chosen.landmarks, extended: chosen.extended, acquired };
+  };
+}
+
 export async function startHandInput(video, {
   onPoint, onStroke, onStatus, onPreview, onTracking, onEnded, signal, gestureMode, assetRoot = ASSETS, modelUrl = MODEL
 }) {
@@ -93,6 +146,7 @@ export async function startHandInput(video, {
   let stopped = false;
   let tracking;
   const detector = createSwipeDetector(onStroke, onPreview, gestureMode);
+  const selectHand = createHandLock();
 
   function updateTracking(active) {
     if (tracking === active) return;
@@ -136,7 +190,7 @@ export async function startHandInput(video, {
     const created = await HandLandmarker.createFromOptions(files, {
       baseOptions: { modelAssetPath: modelUrl },
       runningMode: "VIDEO",
-      numHands: 1
+      numHands: 2
     });
     if (stopped) { created.close(); checkActive(); }
     model = created;
@@ -165,17 +219,16 @@ export async function startHandInput(video, {
         if (video.readyState >= 2 && video.currentTime !== lastVideoTime && now - lastRun >= 30) {
           lastVideoTime = video.currentTime;
           lastRun = now;
-          const hand = model.detectForVideo(video, now).landmarks[0];
-          const extended = Boolean(hand && indexIsExtended(hand, video.videoWidth / video.videoHeight));
-          updateTracking(extended);
+          const hand = selectHand(model.detectForVideo(video, now), video.videoWidth / video.videoHeight, now);
+          if (!hand || hand.acquired) detector.clear();
+          updateTracking(Boolean(hand?.extended));
           if (!hand) {
-            detector.clear();
             onPoint(null);
-          } else if (!extended) {
+          } else if (!hand.extended) {
             detector.release(now);
             onPoint(null);
           } else {
-            const tip = hand[8];
+            const tip = hand.landmarks[8];
             const point = { x: Math.max(0, Math.min(1, 1 - tip.x)), y: Math.max(0, Math.min(1, tip.y)) };
             onPoint(point);
             detector.push(point, now);

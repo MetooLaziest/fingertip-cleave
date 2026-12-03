@@ -45,8 +45,7 @@ function gateTower(ctx, x, y, height) {
   ctx.restore();
 }
 
-// The painted distance stays fixed. Only the path stones and roadside pillars
-// move towards the viewer during a step.
+// Cache the distant landscape. It scales more slowly than the moving road and pillars.
 function paintDistance(ctx, w, h) {
   const sky = ctx.createLinearGradient(0,0,0,h);
   sky.addColorStop(0,'#8faab0'); sky.addColorStop(.36,'#efce9e');
@@ -203,8 +202,9 @@ function drawShot(ctx,shot,boss,w,h,t){
 export function createBattleView(canvas,battle,{onFrame}) {
   const ctx=canvas.getContext('2d');
   const background=document.createElement('canvas');
+  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
   let width=0,height=0,ratio=1,frameId=0,lastFrame=0;
-  let seconds=0,step=0,hurt=0,hit=0,fall=0,oldHp=battle.state.playerHp;
+  let seconds=0,hurt=0,hit=0,fall=0,oldHp=battle.state.playerHp;
   let pointer=null,preview=null,sweep=null;
   let lastShots=[],particles=[];
 
@@ -230,7 +230,7 @@ export function createBattleView(canvas,battle,{onFrame}) {
 
   function effect(kind,a,b) {
     if(kind==='reset'){
-      step=0;hit=hurt=fall=0;particles=[];sweep=preview=pointer=null;
+      hit=hurt=fall=0;particles=[];sweep=preview=pointer=null;
       lastShots=[];oldHp=battle.state.playerHp;return;
     }
     preview=null;
@@ -257,12 +257,20 @@ export function createBattleView(canvas,battle,{onFrame}) {
     seconds+=dt;
     hit=Math.max(0,hit-dt);hurt=Math.max(0,hurt-dt);
     fall=state.phase==='won'?Math.min(1,fall+dt*1.7):0;
-    step+=(state.steps-step)*(1-Math.exp(-7*dt));
     if(width&&height){
       ctx.setTransform(ratio,0,0,ratio,0,0);
-      ctx.drawImage(background,0,0,width,height);
-      drawPath(ctx,width,height,step);
+      const growth=.005*state.approach;
+      ctx.drawImage(background,-width*.5*growth,-height*.46*growth,width*(1+growth),height*(1+growth));
+      // A single rise and fall per footstep. The battle clock controls the
+      // stride, so pausing also freezes the path, camera and boss distance.
+      const stride=state.approach-state.steps;
+      const lift=state.phase==='tired' && !reducedMotion.matches ? Math.sin(Math.PI*stride) : 0;
+      const side=state.steps%2===0 ? 1 : -1;
+      ctx.save();
+      ctx.translate(side*height*.007*lift,height*.011*lift);
+      drawPath(ctx,width,height,state.approach);
       drawBeast(ctx,state.boss,width,height,state.phase,seconds,hit,fall);
+      ctx.restore(); // Projectiles, reticle and fingertip use unshifted playfield coordinates.
       if(state.phase==='melee'){
         // Golden reticle brackets mark the actual vulnerable body bounds.
         const boss=state.boss,x=boss.x*width,y=boss.y*height;

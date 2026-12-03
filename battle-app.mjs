@@ -9,7 +9,6 @@ const panel = find('panel');
 const startButton = find('start');
 const pauseButton = find('pause');
 const resetButton = find('reset');
-const advanceButton = find('advance');
 const instruction = find('instruction');
 const status = find('status');
 const battle = createBattle();
@@ -19,7 +18,7 @@ let previous = '';
 const phases = {
   ready: ['准备', '可先开启摄像头，或直接拖动鼠标、手指试玩。'],
   ranged: ['防守', '划过飞弹边缘的光晕，就能把它击碎。'],
-  tired: ['巨兽疲劳', '现在安全。向上划，或点「前进一步」。'],
+  tired: ['自动前进', '巨兽正在喘息，你趁机靠近一步。'],
   melee: ['近战', '已经贴近巨兽！连续划过它的身体，每一划扣一格生命。'],
   won: ['挑战成功', '巨兽已被击败。'],
   lost: ['挑战结束', '生命耗尽。再试一次，在飞弹撞到你之前将它划破。']
@@ -41,7 +40,6 @@ function sync() {
   find('boss-hp').textContent = bossHp;
   find('phase-name').textContent = paused ? '暂停' : phases[phase][0];
   instruction.textContent = paused ? '准备好后继续。' : phases[phase][1];
-  advanceButton.hidden = paused || phase !== 'tired';
   pauseButton.disabled = !playing();
   pauseButton.textContent = paused ? '继续' : '暂停';
   resetButton.disabled = phase === 'ready';
@@ -51,7 +49,7 @@ function sync() {
     find('panel-title').textContent = paused ? '战斗已暂停' : terminal ? phases[phase][0] : '迎战守塔巨兽';
     find('panel-text').textContent = paused ? '巨兽会等你回来。' : terminal
       ? '前进 ' + steps + ' 步，拦截 ' + state.blocked + ' 枚飞弹。'
-      : '先划破飞弹，前进十步后划击巨兽。';
+      : '划破飞弹，每轮结束后自动靠近。走满十步就能划击巨兽。';
     startButton.textContent = paused ? '继续战斗' : terminal ? '再挑战一次' : '开始挑战';
   }
 }
@@ -92,9 +90,6 @@ function startRound() {
 startButton.addEventListener('click', () => { if (paused) setPaused(false); else startRound(); });
 resetButton.addEventListener('click', startRound);
 pauseButton.addEventListener('click', () => setPaused(!paused));
-advanceButton.addEventListener('click', () => {
-  if (!paused && battle.advance()) { view.effect('advance'); sync(); }
-});
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
 window.addEventListener('pagehide', () => setPaused(true));
 sync();

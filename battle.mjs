@@ -12,6 +12,8 @@ const SWIPE_LOOKBACK = 0.20;
 const BODY_MARGIN = 0.025;
 const FIRST_SHOT = 0.45;
 const SHOT_INTERVAL = 1.38;
+const FATIGUE_PAUSE = 0.22;
+const STEP_DURATION = 0.68;
 const LANES = [0.30, 0.72, 0.43, 0.65, 0.24, 0.58, 0.78, 0.37];
 
 function distanceSquaredToSegment(ax, ay, bx, by, x, y) {
@@ -54,9 +56,10 @@ export function createBattle() {
   let aspect = 1;
   let shotsLeft = 0, nextShot = 0, serial = 0;
   let lastDamage = -Infinity;
+  let tiredAt = 0;
 
   function positionBoss() {
-    const approach = state.steps / STEPS;
+    const approach = state.approach / STEPS;
     const ry = 0.09 + 0.115 * approach;
     const rx = Math.min(0.29, ry * 1.02 / aspect);
     Object.assign(state.boss, {
@@ -72,9 +75,9 @@ export function createBattle() {
   }
 
   function reset() {
-    Object.assign(state, {phase: 'ready', steps: 0, playerHp: PLAYER_HP, bossHp: BOSS_HP,
+    Object.assign(state, {phase: 'ready', steps: 0, approach: 0, playerHp: PLAYER_HP, bossHp: BOSS_HP,
       projectiles: [], time: 0, blocked: 0});
-    nextShot = serial = shotsLeft = 0;
+    tiredAt = nextShot = serial = shotsLeft = 0;
     lastDamage = -Infinity;
     positionBoss();
   }
@@ -91,17 +94,23 @@ export function createBattle() {
     return true;
   }
 
-  function advance() {
-    if (state.phase !== 'tired') return false;
-    state.steps++;
+  function updateApproach() {
+    // Both the camera and the target use this distance. Pausing the battle
+    // freezes them together, and no shot can spawn during the footstep.
+    const progress = Math.max(0, Math.min(1, (state.time - tiredAt - FATIGUE_PAUSE) / STEP_DURATION));
+    state.approach = state.steps + progress * progress * (3 - 2 * progress);
     positionBoss();
+    if (progress < 1) return;
+    state.steps++;
     if (state.steps === STEPS) state.phase = 'melee';
     else beginVolley();
-    return true;
   }
 
   function checkVolleyEnd() {
-    if (state.phase === 'ranged' && !shotsLeft && !state.projectiles.length) state.phase = 'tired';
+    if (!shotsLeft && !state.projectiles.length) {
+      state.phase = 'tired';
+      tiredAt = state.time;
+    }
   }
 
   function emit() {
@@ -117,6 +126,10 @@ export function createBattle() {
   function tick(seconds) {
     if (!Number.isFinite(seconds) || seconds <= 0 || ['ready','won','lost'].includes(state.phase)) return;
     state.time += seconds;
+    if (state.phase === 'tired') {
+      updateApproach();
+      return;
+    }
     if (state.phase !== 'ranged') return;
     while (shotsLeft && nextShot <= state.time) emit();
     state.projectiles = state.projectiles.filter(shot => {
@@ -145,11 +158,6 @@ export function createBattle() {
     if (!validPoint(a) || !validPoint(b)) return miss;
     const dx = (b.x - a.x) * aspect, dy = b.y - a.y;
     if (Math.hypot(dx, dy) < 0.04) return miss;
-    if (state.phase === 'tired') {
-      if (-dy < 0.15 || -dy < Math.abs(dx)) return miss;
-      advance();
-      return {kind: 'advance', count: 1};
-    }
     if (state.phase === 'ranged') {
       const before = state.projectiles.length;
       state.projectiles = state.projectiles.filter(shot => !hitsProjectile(a, b, shot, aspect, state.time));
@@ -174,5 +182,5 @@ export function createBattle() {
   }
 
   reset();
-  return {state, start, reset, tick, advance, slash, setAspect};
+  return {state, start, reset, tick, slash, setAspect};
 }

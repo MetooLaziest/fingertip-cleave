@@ -80,7 +80,7 @@ export function bindInput(canvas, scene, callbacks) {
         onTracking: visible => {
           if (attempt !== cameraAbort) return;
           fingerVisible = visible;
-          callbacks.onStatus(visible ? '已找到食指。划过目标，再稍停或收指。' : '伸直食指，找到画面上的光点。');
+          callbacks.onStatus(visible ? '圆圈已跟住这只手。划过目标，再稍停或收指。' : '伸出操控手的食指。想换手时，先将原来的手移出镜头片刻。');
         },
         onPreview: (a, b) => { if (pointerId === null) scene.previewStroke(a, b); },
         onEnded: msg => {
