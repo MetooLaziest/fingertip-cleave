@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e9e5d8">
+  <title>指尖断塔</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main>
+    <header><div><h1>指尖断塔</h1><p>从塔的一侧划到另一侧，看石块沿你的轨迹断开。</p></div>
+      <button type="button" id="reset">重建石塔</button></header>
+    <section class="stage" aria-label="可切割的石塔">
+      <canvas id="scene" aria-label="按住鼠标或触屏，从石塔一侧拖到另一侧后松开"></canvas>
+      <output id="pieces" aria-live="polite">已切开 0 次</output>
+      <video id="camera" aria-label="镜像摄像头预览" hidden muted playsinline></video>
+    </section>
+    <footer><button id="toggle" type="button">开启摄像头</button>
+      <div><p id="status" role="status">鼠标或触屏可直接试切。</p><small>摄像头画面仅在本机处理。</small></div>
+    </footer>
+    <p class="feedback"><a href="https://github.com/MetooLaziest/fingertip-cleave/issues/new?title=试玩反馈">反馈试玩手感</a> · <a href="https://github.com/MetooLaziest/fingertip-cleave">查看源码</a></p>
+  </main>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>
