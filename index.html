@@ -4,23 +4,43 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#e9e5d8">
-  <title>指尖断塔</title>
+  <title>指尖断塔 · 守塔巨兽</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <main>
-    <header><div><h1>指尖断塔</h1><p>从塔的一侧划到另一侧，看石块沿你的轨迹断开。</p></div>
-      <button type="button" id="reset">重建石塔</button></header>
-    <section class="stage" aria-label="可切割的石塔">
-      <canvas id="scene" aria-label="按住鼠标或触屏，从石塔一侧拖到另一侧后松开"></canvas>
-      <output id="pieces" aria-live="polite">已切开 0 次</output>
-      <video id="camera" aria-label="镜像摄像头预览" hidden muted playsinline></video>
+  <main class="battle">
+    <header>
+      <div><h1>守塔巨兽</h1><p>划破飞弹，趁巨兽喘息向前逼近。</p></div>
+      <a class="practice-link" href="./practice.html">切塔练习</a>
+    </header>
+    <section id="arena" data-phase="ready" aria-label="对战场地">
+      <div class="battle-hud">
+        <div><span>你的生命</span><strong><b id="player-hp">5</b><i> / 5</i></strong></div>
+        <div><span>接近巨兽</span><strong><b id="steps">0</b><i> / 10 步</i></strong></div>
+        <div><span>巨兽生命</span><strong><b id="boss-hp">5</b><i> / 5</i></strong></div>
+      </div>
+      <div class="stage">
+        <canvas id="scene" aria-label="横划来袭飞弹，巨兽疲劳时向上划前进一步，走满十步后划过怪兽身体"></canvas>
+        <div id="panel">
+          <strong id="panel-title">迎战守塔巨兽</strong>
+          <p id="panel-text">每轮拦截一波飞弹，等巨兽疲劳，再向上划前进一步。</p>
+          <button type="button" id="start">开始挑战</button>
+        </div>
+        <video id="camera" aria-label="镜像摄像头预览" hidden muted playsinline></video>
+      </div>
+      <div class="orders">
+        <div><b id="phase-name">准备</b><span id="instruction" role="status">可先开启摄像头，或直接拖动鼠标、手指试玩。</span></div>
+        <button id="advance" type="button" hidden>前进一步 ↑</button>
+      </div>
     </section>
-    <footer><button id="toggle" type="button">开启摄像头</button>
-      <div><p id="status" role="status">鼠标或触屏可直接试切。</p><small>摄像头画面仅在本机处理。</small></div>
+    <footer>
+      <button id="toggle" type="button">开启摄像头</button>
+      <button id="pause" type="button" disabled>暂停</button>
+      <button id="reset" type="button" disabled>重新开局</button>
+      <span id="status">鼠标或触屏可直接划动。</span>
     </footer>
-    <p class="feedback"><a href="https://github.com/MetooLaziest/fingertip-cleave/issues/new?title=试玩反馈">反馈试玩手感</a> · <a href="https://github.com/MetooLaziest/fingertip-cleave">查看源码</a></p>
+    <p class="feedback"><a href="https://github.com/MetooLaziest/fingertip-cleave/issues/new?title=试玩反馈">反馈手感</a> · <a href="https://github.com/MetooLaziest/fingertip-cleave">源码</a> · 摄像头画面仅在本机处理</p>
   </main>
-  <script type="module" src="./app.mjs"></script>
+  <script type="module" src="./battle-app.mjs"></script>
 </body>
 </html>

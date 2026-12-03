@@ -16,3 +16,27 @@ footer{margin-top:18px}footer button{background:#26483d;color:#fff;border-color:
 @media(max-width:520px){main{padding-top:20px}header{align-items:flex-start;gap:9px}header button{margin-top:6px;padding:8px 10px}footer{gap:10px}canvas{height:55svh;min-height:320px}}
 
 .feedback{margin-top:18px;font-size:13px;color:#526357}.feedback a{color:inherit;text-underline-offset:3px}
+[hidden]{display:none!important}
+.battle{max-width:1040px;padding-top:clamp(12px,2.3vw,28px)}
+.battle h1{font-size:clamp(28px,4.3vw,45px)}
+.battle header{margin-bottom:12px}
+.practice-link{color:#365146;font-size:14px;text-underline-offset:3px;white-space:nowrap}
+#arena{border:1px solid #a1ae98;background:#f9f6eb;border-radius:15px;overflow:hidden;box-shadow:0 10px 28px #25372c13}
+.battle .stage{border:0;border-radius:0;box-shadow:none}
+.battle canvas{height:clamp(310px,55svh,550px)}
+.battle-hud{display:grid;grid-template-columns:1fr 1fr 1fr;background:#233f38;color:#f5f1dd;padding:11px 18px;gap:12px;font-variant-numeric:tabular-nums}
+.battle-hud div{display:flex;align-items:center;justify-content:center;gap:10px}
+.battle-hud div+div{border-left:1px solid #ffffff30}
+.battle-hud span,.battle-hud i{font-size:13px;color:#dadfcf;font-style:normal}
+.battle-hud b{font-size:21px}
+.battle #camera{width:min(16%,100px);bottom:8px;right:8px}
+#panel{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);background:#fbf7eaf2;text-align:center;border:1px solid #738778;padding:14px 20px;border-radius:12px;max-width:90%;width:max-content;box-shadow:0 6px 22px #1e352a26}
+#panel strong{font-family:"Songti SC",serif;font-size:22px}#panel p{font-size:14px;margin:4px 0 10px}
+#start,#advance{background:#285845;color:#fff;border-color:transparent}
+.orders{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:54px;padding:8px 17px}
+.orders b{color:#304a3c;margin-right:12px}.orders span{font-size:14px}
+.battle footer{flex-wrap:wrap;gap:9px;margin-top:12px}
+.battle footer button{font-size:14px;background:#f9f7ed;color:#294735;border:1px solid #97a58f}
+.battle footer #toggle{background:#274c40;color:#fff}
+.battle footer button:disabled{opacity:.45;cursor:default}#status{font-size:13px}
+@media(max-width:520px){.battle-hud{padding:7px 5px;gap:2px}.battle-hud div{display:grid;gap:0;text-align:center}.battle-hud span,.battle-hud i{font-size:12px}.battle canvas{height:clamp(275px,49svh,480px)}.orders{padding:8px 11px;min-height:58px}.orders b,.orders span{display:block}.orders span{font-size:13px}.battle footer button{padding:8px 11px}.battle #status{width:100%}#panel{padding:10px 12px}.battle .feedback{margin-top:12px}}

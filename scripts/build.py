@@ -21,8 +21,11 @@ RUNTIME_FILES = (
     "wasm/vision_wasm_nosimd_internal.js",
     "wasm/vision_wasm_nosimd_internal.wasm",
 )
-SITE_FILES = ("index.html", "style.css", "app.mjs", "hand-input.mjs", "scene.mjs", "LICENSE",
-              "THIRD_PARTY.md")
+SITE_FILES = (
+    "index.html", "practice.html", "style.css", "app.mjs", "battle-app.mjs",
+    "input-controls.mjs", "hand-input.mjs", "battle.mjs", "battle-view.mjs",
+    "scene.mjs", "LICENSE", "THIRD_PARTY.md",
+)
 
 
 def fetch(url, digest):
