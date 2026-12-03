@@ -7,6 +7,7 @@ import {createBladeTrail} from './blade-trail.mjs';
 const el = id => document.getElementById(id);
 const arena = el('arena'), panel = el('panel'), actions = el('actions');
 const cursor = el('cursor'), enableCamera = el('enable-camera');
+const portrait = window.matchMedia('(orientation: portrait)');
 const battle = createBattle();
 const blade = createBladeTrail(el('blade'));
 const fromPractice = new URLSearchParams(location.search).get('mode') === 'training';
@@ -21,10 +22,14 @@ const choices = {
   menu: ['返回主菜单'], 'camera-off': ['关闭摄像头'],
 };
 const orders = {
-  ranged: '划过飞弹的光晕，拦下攻击',
+  ranged: '在空中划过飞弹的光晕，拦下攻击',
   tired: '巨兽喘息，自动向前迈步',
   melee: '已进入近战，直接划过巨兽',
 };
+
+function inPlay() {
+  return screen === 'playing' && !portrait.matches;
+}
 
 function updateBattle() {
   const {phase, steps, playerHp, bossHp} = battle.state;
@@ -44,10 +49,10 @@ function mountScene(nextMode) {
   el('scene').hidden = mode !== 'battle';
   el('training').hidden = mode !== 'training';
   if (mode === 'training') {
-    view = createScene(el('training'), {isPlaying: () => screen === 'playing'});
+    view = createScene(el('training'), {isPlaying: inPlay});
   } else {
     view = createBattleView(el('scene'), battle, {onFrame(dt) {
-      if (screen !== 'playing') return;
+      if (!inPlay()) return;
       const {phase, playerHp} = battle.state;
       battle.tick(dt);
       if (phase !== battle.state.phase || playerHp !== battle.state.playerHp) updateBattle();
@@ -95,9 +100,9 @@ function openScreen(next, message) {
   for (const id of ['hp-stat', 'step-stat', 'boss-stat']) el(id).hidden = training;
   el('cut-stat').hidden = !training;
   if (next === 'boot') {
-    showPanel('指尖断塔', '用食指隔空挥划。开启相机后，将指尖停在选项上，圆环填满就会选中。', []);
+    showPanel('指尖断塔', '开启摄像头后，在镜头前伸出食指。隔空指向选项，圆环填满即选中。', []);
   } else if (next === 'menu') {
-    showPanel('指尖断塔', '伸出食指，停在想玩的模式上。', ['training', 'battle', 'camera-off']);
+    showPanel('指尖断塔', '在镜头前移动食指，让圆圈停在想玩的模式上。', ['training', 'battle', 'camera-off']);
   } else if (next === 'paused') {
     showPanel('已暂停', message || '指向「继续游戏」返回现场。', ['resume', 'restart', 'menu']);
   } else if (next === 'end') {
@@ -105,7 +110,7 @@ function openScreen(next, message) {
       '前进 ' + battle.state.steps + ' 步 · 拦截 ' + battle.state.blocked + ' 枚飞弹', ['restart', 'menu']);
   } else if (training) {
     el('pieces').textContent = cuts;
-    el('instruction').textContent = '从塔身一侧划到另一侧，切开石块';
+    el('instruction').textContent = '在空中从塔身一侧划到另一侧，切开石块';
   } else {
     updateBattle();
   }
@@ -115,7 +120,7 @@ function startGame(nextMode) {
   mountScene(nextMode);
   if (mode === 'training') { cuts = 0; view.reset(); }
   else { battle.reset(); view.effect('reset'); battle.start(); }
-  openScreen('playing');
+  openScreen(portrait.matches || document.hidden ? 'paused' : 'playing');
 }
 
 function showMenu() {
@@ -137,7 +142,7 @@ function cameraClosed(message) {
 }
 
 function act(action) {
-  if (!cameraReady || document.hidden) return;
+  if (!cameraReady || document.hidden || portrait.matches) return;
   if (screen === 'menu') {
     if (action === 'battle' || action === 'training') startGame(action);
     if (action === 'camera-off') { controls.stop(); cameraClosed('摄像头已关闭。'); }
@@ -162,6 +167,10 @@ const controls = bindInput(arena, {
     cursor.style.setProperty('--progress', progress);
   },
   onPoint(point) {
+    if (portrait.matches) {
+      cursor.hidden = true;
+      return false;
+    }
     cursor.hidden = !point || !cameraReady;
     if (point) {
       missingSince = null;
@@ -173,10 +182,10 @@ const controls = bindInput(arena, {
     }
   },
   onPreview(a, b) {
-    if (screen === 'playing') blade.trace(a, b);
+    if (inPlay()) blade.trace(a, b);
   },
   onStroke(a, b) {
-    if (!cameraReady || screen !== 'playing') return;
+    if (!cameraReady || !inPlay()) return;
     if (mode === 'battle') {
       const result = battle.slash(a, b);
       view.effect(result.kind, a, b);
@@ -189,15 +198,20 @@ const controls = bindInput(arena, {
   onCameraEnded: cameraClosed,
 });
 
+async function enterLandscape() {
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.();
+    if (document.fullscreenElement) await window.screen.orientation?.lock?.('landscape');
+  } catch { /* Without native orientation lock, the portrait guide takes over. */ }
+}
+
 enableCamera.addEventListener('click', async () => {
-  if (opening || cameraReady) return;
+  if (opening || cameraReady || portrait.matches) return;
   opening = enableCamera.disabled = true;
   enableCamera.textContent = '正在开启…';
   // Native fullscreen needs user activation. The stage also fits the viewport
   // on mobile browsers that do not expose fullscreen for an HTML element.
-  try {
-    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.()?.catch(() => {});
-  } catch { /* The full-viewport layout is already active. */ }
+  void enterLandscape();
   const ready = await controls.start();
   opening = enableCamera.disabled = false;
   if (!ready) { enableCamera.textContent = '重新开启摄像头'; return; }
@@ -213,6 +227,13 @@ enableCamera.addEventListener('click', async () => {
     showMenu();
   }
   firstVisit = false;
+});
+
+portrait.addEventListener('change', () => {
+  // Button bounds and any unfinished strokes belong to the previous viewport.
+  controls.cancelStroke(true);
+  blade.clear();
+  if (portrait.matches && screen === 'playing') openScreen('paused');
 });
 
 document.addEventListener('visibilitychange', () => {

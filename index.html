@@ -30,7 +30,7 @@
     <section id="panel" aria-labelledby="panel-title" aria-describedby="panel-text">
       <div class="menu-content">
         <h1 id="panel-title">指尖断塔</h1>
-        <p id="panel-text">伸出食指瞄准菜单，停留选中。挥手划过目标即可出刀。</p>
+        <p id="panel-text">开启摄像头后，在镜头前伸出食指。隔空指向选项，圆环填满即选中。</p>
         <div id="actions" aria-label="手势选项"></div>
         <button id="enable-camera" type="button">开启摄像头</button>
       </div>
@@ -38,6 +38,13 @@
 
     <p id="status" role="status" aria-live="polite"></p>
     <div id="cursor" aria-hidden="true" hidden></div>
+    <section id="rotate-guide" aria-labelledby="rotate-title">
+      <div class="turn-symbol" aria-hidden="true">
+        <span class="turn-device"></span><span class="turn-arrow"></span>
+      </div>
+      <h2 id="rotate-title">请横屏游玩</h2>
+      <p>将手机横放，或将窗口拉宽。</p>
+    </section>
     <noscript>请启用 JavaScript 后重新打开游戏。</noscript>
   </main>
   <script type="module" src="./battle-app.mjs"></script>

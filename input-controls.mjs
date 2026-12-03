@@ -114,9 +114,10 @@ export function bindInput(canvas, callbacks) {
         onPoint(cameraPoint) {
           if (session !== current) return false;
           const point = focused && !document.hidden ? toScreen(cameraPoint) : null;
-          callbacks.onPoint(point);
           const now = performance.now();
-          if (!point) return dwell.sample(null, null, now);
+          // While a rotation prompt covers the game, discard input exactly
+          // like a lost fingertip. startHandInput also clears the swipe on false.
+          if (callbacks.onPoint(point) === false || !point) return dwell.sample(null, null, now);
           const rect = canvas.getBoundingClientRect();
           const x = rect.left + point.x * Math.max(0, rect.width - 1);
           const y = rect.top + point.y * Math.max(0, rect.height - 1);
