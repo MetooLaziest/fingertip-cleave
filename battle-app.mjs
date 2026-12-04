@@ -100,9 +100,9 @@ function openScreen(next, message) {
   for (const id of ['hp-stat', 'step-stat', 'boss-stat']) el(id).hidden = training;
   el('cut-stat').hidden = !training;
   if (next === 'boot') {
-    showPanel('指尖断塔', '开启摄像头后，在镜头前伸出食指。隔空指向选项，圆环填满即选中。', []);
+    showPanel('指尖交互实验室', '横屏开启摄像头，伸出食指。指向选项并停留即可选中，快速划过目标即可出招。', []);
   } else if (next === 'menu') {
-    showPanel('指尖断塔', '在镜头前移动食指，让圆圈停在想玩的模式上。', ['training', 'battle', 'camera-off']);
+    showPanel('指尖交互实验室', '在镜头前移动食指，让圆圈停在想玩的模式上。', ['training', 'battle', 'camera-off']);
   } else if (next === 'paused') {
     showPanel('已暂停', message || '指向「继续游戏」返回现场。', ['resume', 'restart', 'menu']);
   } else if (next === 'end') {

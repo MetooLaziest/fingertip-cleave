@@ -1,8 +1,10 @@
-# 指尖断塔
+# 指尖交互实验室
 
-[打开试玩](https://metoolaziest.github.io/fingertip-cleave/) · [反馈手感](https://github.com/MetooLaziest/fingertip-cleave/issues/new?title=试玩反馈)
+普通摄像头能不能当作一个好用的隔空控制器？这个开源实验在浏览器里追踪食指，用三个动作来检验手感：移动食指控制光标，停留选中按钮，快速挥划命中目标。摄像头画面只在本机处理。
 
-指尖断塔是一款用前置摄像头玩的横屏全屏网页游戏。伸出食指可以在菜单上选模式，也能在训练场切开石塔，或在战场拦截飞弹。手机和电脑共用一个入口。[进入游戏](https://metoolaziest.github.io/fingertip-cleave/) · [直达切塔训练](https://metoolaziest.github.io/fingertip-cleave/practice.html)
+在「守塔巨兽」里，连续拦截飞弹并逐步逼近怪兽，最后直接挥划攻击；在「切塔训练」里，可以放慢节奏，单独试不同角度的挥划。两种场景共用同一套追踪与手势判定。
+
+[横屏体验](https://metoolaziest.github.io/fingertip-cleave/) · [直达切塔训练](https://metoolaziest.github.io/fingertip-cleave/practice.html) · [查看食指追踪实现](hand-input.mjs) · [反馈手感](https://github.com/MetooLaziest/fingertip-cleave/issues/new?title=手势体验反馈)
 
 ## 第一次玩
 
@@ -35,7 +37,7 @@ python3 -m http.server 8770 --bind 127.0.0.1 --directory dist
 
 打开 `http://127.0.0.1:8770/`。构建需要联网下载校验过的第三方资源，生成的 `dist/` 可直接交给静态 HTTPS 服务器。GitHub Pages 使用仓库内的 Actions 工作流发布该目录。
 
-## 玩法怎么工作
+## 从食指坐标到交互动作
 
 - `hand-input.mjs` 用 MediaPipe 同时检测双手，在连续视频帧里跟住操控手，把它的指尖镜像映射到画面，再根据速度、跨度和轨迹识别挥划。追踪中断时会清除未完成的划线。
 - `input-controls.mjs` 管理摄像头会话，按屏幕坐标区分菜单驻留与场内挥划。驻留触发后需移出原按钮区域才能再次选择。

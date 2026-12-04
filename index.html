@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#142723">
-  <title>指尖断塔 · 隔空挥划</title>
+  <title>指尖交互实验室 · 摄像头食指追踪</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <main id="arena" data-screen="boot" data-mode="battle" aria-label="指尖断塔手势游戏">
+  <main id="arena" data-screen="boot" data-mode="battle" aria-label="指尖交互实验室">
     <canvas id="scene" aria-label="守塔巨兽战场"></canvas>
     <canvas id="training" aria-label="指尖切塔训练场" hidden></canvas>
     <canvas id="blade" aria-hidden="true"></canvas>
@@ -29,8 +29,8 @@
 
     <section id="panel" aria-labelledby="panel-title" aria-describedby="panel-text">
       <div class="menu-content">
-        <h1 id="panel-title">指尖断塔</h1>
-        <p id="panel-text">开启摄像头后，在镜头前伸出食指。隔空指向选项，圆环填满即选中。</p>
+        <h1 id="panel-title">指尖交互实验室</h1>
+        <p id="panel-text">横屏开启摄像头，伸出食指。指向选项并停留即可选中，快速划过目标即可出招。</p>
         <div id="actions" aria-label="手势选项"></div>
         <button id="enable-camera" type="button">开启摄像头</button>
       </div>
