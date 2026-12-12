@@ -1,4 +1,4 @@
-import {createBattle} from './battle.mjs';
+import {createBattle, PLAYER_HP, BOSS_HP} from './battle.mjs';
 import {createBattleView} from './battle-view.mjs';
 import {createScene} from './scene.mjs';
 import {bindInput} from './input-controls.mjs';
@@ -31,12 +31,22 @@ function inPlay() {
   return screen === 'playing' && !portrait.matches;
 }
 
+function showHealth(stat, value, max) {
+  const gems = el(stat).querySelector('.gems');
+  if (!gems.childElementCount) {
+    for (let i = 0; i < max; i++) gems.append(document.createElement('i'));
+  }
+  Array.from(gems.children).forEach((gem, i) => gem.classList.toggle('spent', i >= value));
+}
+
 function updateBattle() {
   const {phase, steps, playerHp, bossHp} = battle.state;
   arena.dataset.phase = phase;
   el('steps').textContent = steps;
   el('player-hp').textContent = playerHp;
   el('boss-hp').textContent = bossHp;
+  showHealth('hp-stat', playerHp, PLAYER_HP);
+  showHealth('boss-stat', bossHp, BOSS_HP);
   if (orders[phase]) el('instruction').textContent = orders[phase];
   if (screen === 'playing' && (phase === 'won' || phase === 'lost')) openScreen('end');
 }
@@ -100,9 +110,9 @@ function openScreen(next, message) {
   for (const id of ['hp-stat', 'step-stat', 'boss-stat']) el(id).hidden = training;
   el('cut-stat').hidden = !training;
   if (next === 'boot') {
-    showPanel('指尖交互实验室', '横屏开启摄像头，伸出食指。指向选项并停留即可选中，快速划过目标即可出招。', []);
+    showPanel('指尖断塔', '伸出食指，停留选择模式。\n凌空挥划，切开石塔或拦截飞弹。', []);
   } else if (next === 'menu') {
-    showPanel('指尖交互实验室', '在镜头前移动食指，让圆圈停在想玩的模式上。', ['training', 'battle', 'camera-off']);
+    showPanel('选择挑战', '移动食指，让光圈停在想玩的模式上。', ['training', 'battle', 'camera-off']);
   } else if (next === 'paused') {
     showPanel('已暂停', message || '指向「继续游戏」返回现场。', ['resume', 'restart', 'menu']);
   } else if (next === 'end') {
@@ -124,9 +134,8 @@ function startGame(nextMode) {
 }
 
 function showMenu() {
-  battle.reset();
-  mountScene('battle');
-  view.effect('reset');
+  view?.destroy();
+  view = mode = null;
   openScreen('menu');
 }
 
@@ -248,5 +257,4 @@ window.addEventListener('pagehide', () => {
   controls.stop();
   cameraClosed('摄像头已关闭。');
 });
-mountScene('battle');
 openScreen('boot');

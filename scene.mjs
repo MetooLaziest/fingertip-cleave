@@ -1,3 +1,5 @@
+import { drawSlash } from './blade-trail.mjs';
+
 // Convex tower fragments retain their original masonry texture under the cut.
 // Gravity, angular motion and floor contacts are simulated; fragments do not
 // collide with one another. All scene geometry is in a 600-unit-high world.
@@ -54,6 +56,12 @@ function arch(ctx,x,base,w,h,color) {
   ctx.lineTo(x-w/2,base-h+w/2); ctx.arc(x,base-h+w/2,w/2,Math.PI,2*Math.PI);
   ctx.lineTo(x+w/2,base); ctx.closePath(); ctx.fill();
 }
+function glaze(ctx,x1,y1,x2,y2,colors) {
+  const g=ctx.createLinearGradient(x1,y1,x2,y2);
+  colors.forEach((c,i)=>g.addColorStop(i/(colors.length-1),c));
+  return g;
+}
+
 function masonry(ctx) {
   ctx.save(); path(ctx,tower); ctx.clip();
   ctx.fillStyle='#cfb596'; ctx.fillRect(-72,103,144,395);
@@ -84,6 +92,81 @@ function masonry(ctx) {
   ctx.fillStyle='#554e48'; ctx.fillRect(-68,214,136,8);
   ctx.fillStyle='#ad8b67'; ctx.fillRect(-68,222,136,9);
   for(let x=-62;x<65;x+=16) fill(ctx,[[x,231],[x+8,231],[x+5,239],[x+1,239]],'#766658');
+  ctx.restore();
+}
+
+// Keep the masonry in tower space so each shard carries its share of the
+// painting throughout secondary cuts, spins and landings.
+function towerTexture(image) {
+  const canvas=document.createElement('canvas');
+  canvas.width=140*3;canvas.height=400*3;
+  const ctx=canvas.getContext('2d');
+  ctx.setTransform(3,0,0,3,210,-300);
+  ctx.imageSmoothingQuality='high';
+  if(image.naturalWidth){
+    // The transparent side gutters are wider than the overhanging roof.
+    ctx.drawImage(image,-91,103,182,GROUND-103);
+  }else masonry(ctx);
+  return canvas;
+}
+
+// Preserve the horizon through screen rotation, even on an ultrawide display.
+export function drawValley(ctx,image,w,h) {
+  const scale=Math.max(w/image.naturalWidth,h/image.naturalHeight);
+  const width=image.naturalWidth*scale,height=image.naturalHeight*scale;
+  ctx.drawImage(image,(w-width)*.5,(h-height)*.46,width,height);
+}
+
+export function sunlight(ctx,w,h,time) {
+  ctx.save();
+  for(let i=0;i<38;i++){
+    const t=(time*(.035+.007*(i%5))+i*.371)%1;
+    const x=w*((i*.618)%1)+h*.02*Math.cos(i+t*8);
+    const y=h*(.94-.69*t);
+    const r=h*(.0008+.0006*(i%3));
+    ctx.globalAlpha=.75*Math.sin(t*Math.PI);
+    ctx.fillStyle='#fff6ba';
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    if(i%6===0)line(ctx,x,y-r*3,x,y+r*3,'#ffedaf',r*.5);
+  }
+  ctx.restore();
+}
+
+function platform(ctx) {
+  ctx.save();ctx.translate(0,GROUND);
+  // A buttressed dais stands on the near ridge, at the actual collision plane.
+  const base=glaze(ctx,-150,0,150,0,['#17313b','#305055','#26424a','#456970','#182c37']);
+  fill(ctx,[[-151,10],[-141,27],[-131,28],[-121,110],[121,110],[131,28],[141,27],[151,10]],base);
+  for(let i=-5;i<=5;i++){
+    const x=i*24;
+    const y=30-9*(x/120)**2;
+    line(ctx,x,y,x*.95,110,'#122835',2.6);
+    line(ctx,x+2,y,x*.95+2,110,'#5a787266',1.5);
+    fill(ctx,[[x-9,y],[x+9,y],[x+6,y+10],[x,y+16],[x-6,y+10]],'#152e39');
+    line(ctx,x-7,y+1,x,y+9,'#d1a769',1);
+    line(ctx,x+7,y+1,x,y+9,'#d1a769',1);
+  }
+  for(const y of [25,62,94]){
+    ctx.beginPath();ctx.ellipse(0,y,137,12,0,0,Math.PI);
+    ctx.strokeStyle='#122a35';ctx.lineWidth=4;ctx.stroke();
+    ctx.strokeStyle='#b38a52';ctx.lineWidth=1.2;ctx.stroke();
+  }
+  for(const [y,width,color] of [[11,152,'#162c35'],[8,153,'#254955'],[5,152,'#5b857d'],[2,143,'#e2ba72'],[0,143,'#183848']]){
+    ctx.fillStyle=color;
+    ctx.beginPath();ctx.ellipse(0,y,width,width*.155,0,0,Math.PI*2);ctx.fill();
+  }
+  ctx.fillStyle=glaze(ctx,-142,-5,142,9,['#70ada0','#b9c7a5','#507f7c','#205563']);
+  ctx.beginPath();ctx.ellipse(0,-2,138,20,0,0,Math.PI*2);ctx.fill();
+  for(const radius of [75,110,126]){
+    ctx.strokeStyle='#ffe296';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.ellipse(0,-2,radius,radius*.145,0,0,Math.PI*2);ctx.stroke();
+  }
+  for(let i=0;i<24;i++){
+    const angle=i*Math.PI/12;
+    line(ctx,110*Math.cos(angle),-2+16*Math.sin(angle),126*Math.cos(angle),-2+18.3*Math.sin(angle),'#173849',1.3);
+  }
+  ctx.fillStyle='#132e3980';
+  ctx.beginPath();ctx.ellipse(0,1,68,7,0,0,Math.PI*2);ctx.fill();
   ctx.restore();
 }
 
@@ -144,6 +227,12 @@ function localPoint(body,p) {
 
 export function createScene(canvas, {isPlaying = () => true} = {}) {
   const ctx=canvas.getContext('2d');
+  const towerArt=new Image(), valley=new Image();
+  let texture=towerTexture(towerArt);
+  towerArt.onload=()=>{texture=towerTexture(towerArt);};
+  towerArt.src=new URL('./assets/tower.webp',import.meta.url).href;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const chips=[];
   const backdrop=document.createElement('canvas'), bg=backdrop.getContext('2d');
   let width=0, height=0, w=1, scale=1, ratio=1;
   let pieces=[fragment(tower)], pointer=null, preview=null, flash=null, raf=0, last=0;
@@ -154,10 +243,24 @@ export function createScene(canvas, {isPlaying = () => true} = {}) {
     canvas.width=backdrop.width=Math.round(width*ratio);
     canvas.height=backdrop.height=Math.round(height*ratio);
     scale=height/HEIGHT; w=width/scale;
-    bg.setTransform(scale*ratio,0,0,scale*ratio,width*ratio/2,0); landscape(bg,w);
+    bg.setTransform(scale*ratio,0,0,scale*ratio,width*ratio/2,0);
+    if(valley.naturalWidth){
+      bg.save();bg.translate(-w/2,0);drawValley(bg,valley,w,HEIGHT);bg.restore();
+    }else landscape(bg,w);
+    platform(bg);
   }
+  valley.onload=resize;
+  valley.src=new URL('./assets/valley.webp',import.meta.url).href;
   const observer=new ResizeObserver(resize); observer.observe(canvas); resize();
   const world=p=>[(p.x-.5)*w,p.y*HEIGHT];
+  function debris(x,y,amount) {
+    if(reduced.matches)return;
+    for(let i=0;i<amount && chips.length<90;i++){
+      const velocity=(Math.random()-.5)*230;
+      chips.push({x,y,vx:velocity,vy:-40-Math.random()*125,life:.35+Math.random()*.35,
+        r:1+Math.random()*3,color:['#ffc756','#9bd4bf','#164f58','#ffefbd'][i%4]});
+    }
+  }
   function cut(a,b) {
     if(!a||!b) return 0;
     const start=world(a), end=world(b), next=[];
@@ -166,6 +269,9 @@ export function createScene(canvas, {isPlaying = () => true} = {}) {
       const parts=pieces.length+count<50 ? splitConvex(old.poly,localPoint(old,start),localPoint(old,end)):null;
       if(!parts){next.push(old); continue;}
       count++;
+      for(const p of parts[0]){
+        if(parts[1].includes(p))debris(...worldPoint(old,p),9);
+      }
       const pair=parts.map(poly=>{
         const body=fragment(poly), pos=worldPoint(old,body.c);
         body.x=pos[0];body.y=pos[1];body.r=old.r; return body;
@@ -196,26 +302,42 @@ export function createScene(canvas, {isPlaying = () => true} = {}) {
     ctx.setTransform(1,0,0,1,0,0);
     if (width && height) ctx.drawImage(backdrop,0,0);
     ctx.setTransform(scale*ratio,0,0,scale*ratio,width*ratio/2,0);
+    ctx.imageSmoothingQuality='medium';
+    const playing=isPlaying();
+    if(!reduced.matches){
+      ctx.save();ctx.translate(-w/2,0);sunlight(ctx,w,HEIGHT,now*.001);ctx.restore();
+    }
     for(const body of pieces) {
-      if(isPlaying()&&!body.anchor&&!body.sleep) {
+      if(playing&&!body.anchor&&!body.sleep) {
         body.vy+=570*dt;body.x+=body.vx*dt;body.y+=body.vy*dt;body.r+=body.spin*dt;
         const bottom=Math.max(...body.poly.map(p=>worldPoint(body,p)[1]));
         if(bottom>GROUND+4) {
+          if(body.vy>125)debris(body.x,GROUND,7);
           body.y-=bottom-GROUND-4;body.vy=0;
           body.vx*=Math.exp(-6*dt);body.spin*=Math.exp(-5*dt);
           if(Math.abs(body.vx)<1 && Math.abs(body.spin)<.025) body.sleep=true;
         }
       }
       ctx.save();ctx.translate(body.x,body.y);ctx.rotate(body.r);ctx.translate(-body.c[0],-body.c[1]);
-      path(ctx,body.poly);ctx.clip();masonry(ctx);
+      path(ctx,body.poly);ctx.clip();ctx.drawImage(texture,-70,100,140,400);
       if(pieces.length>1){path(ctx,body.poly);ctx.strokeStyle='#f4d5a4';ctx.lineWidth=2.7;ctx.stroke();}
       ctx.restore();
     }
+    ctx.save();
+    for(let i=chips.length-1;i>=0;i--){
+      const chip=chips[i];
+      if(playing){
+        chip.life-=dt;chip.x+=chip.vx*dt;chip.y+=chip.vy*dt;chip.vy+=620*dt;
+        if(chip.life<=0||chip.y>GROUND+5){chips.splice(i,1);continue;}
+      }
+      ctx.globalAlpha=Math.min(1,chip.life*4);
+      fill(ctx,[[chip.x,chip.y-chip.r],[chip.x+chip.r,chip.y+chip.r],[chip.x-chip.r,chip.y]],chip.color);
+    }
+    ctx.restore();
     const streak=preview||((flash && now-flash.at<340) ? flash:null);
     if(streak) {
       const a=world(streak.a), b=world(streak.b);
-      ctx.save();ctx.globalAlpha=preview?.9:Math.max(0,1-(now-flash.at)/340);
-      ctx.lineCap='round';line(ctx,...a,...b,'#12423c77',6);line(ctx,...a,...b,streak.hit?'#ffdf96':'#effff5',2.6);ctx.restore();
+      drawSlash(ctx,a,b,streak.hit,preview?1:1-(now-flash.at)/340,HEIGHT);
     }
     if(pointer){
       const [x,y]=world(pointer);
@@ -226,6 +348,6 @@ export function createScene(canvas, {isPlaying = () => true} = {}) {
   }
   raf=requestAnimationFrame(frame);
   return {setPointer(p){pointer=p;},previewStroke(a,b){preview=a&&b?{a,b}:null;},cut,
-    reset(){pieces=[fragment(tower)];preview=flash=pointer=null;},
-    destroy(){cancelAnimationFrame(raf);observer.disconnect();}};
+    reset(){chips.length=0;pieces=[fragment(tower)];preview=flash=pointer=null;},
+    destroy(){towerArt.onload=valley.onload=null;cancelAnimationFrame(raf);observer.disconnect();}};
 }

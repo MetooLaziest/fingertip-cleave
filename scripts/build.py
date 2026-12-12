@@ -51,6 +51,7 @@ def build():
                     (vision / name).write_bytes(source.read())
         (stage / "vendor/hand_landmarker.task").write_bytes(model)
         shutil.copyfile(ROOT / "scripts/mediapipe-LICENSE.txt", stage / "vendor/mediapipe-LICENSE.txt")
+        shutil.copytree(ROOT / "assets", stage / "assets")
         for name in SITE_FILES:
             shutil.copyfile(ROOT / name, stage / name)
         # Relative to this module so both an origin root and /repo-name/ work.

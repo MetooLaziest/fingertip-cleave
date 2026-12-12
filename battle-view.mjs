@@ -1,3 +1,6 @@
+import { drawValley, sunlight } from './scene.mjs';
+import { drawSlash } from './blade-trail.mjs';
+
 // The battle owns collision geometry. Draw targets with those same centres and radii
 // at every screen size; all other animation is cosmetic.
 const TAU = Math.PI * 2;
@@ -90,26 +93,100 @@ function paintDistance(ctx, w, h) {
   }
 }
 
-function drawPath(ctx,w,h,step){
-  const horizon=h*.46, depth=h-horizon, mid=w*.5;
-  const half = t => h*.023+Math.max(w*.41,h*.39)*t;
-  const road = ctx.createLinearGradient(0,horizon,0,h);
-  road.addColorStop(0,'#bdba97'); road.addColorStop(.65,'#a6a388');road.addColorStop(1,'#898b77');
-  shape(ctx,[[mid-half(0),horizon],[mid+half(0),horizon],[mid+half(1),h],[mid-half(1),h]],road);
-  for(let i=0;i<11;i++){
-    const t=((i+step*.77)%11)/11;
-    const p=t*t, y=horizon+depth*p, span=half(p);
-    stroke(ctx,[[mid-span,y],[mid-span*.29,y+1.7*p],[mid+span,y]],'#65726765',.7+1.9*p);
-    const key=(i%2?-.44:.35)*span;
-    stroke(ctx,[[mid+key,y],[mid+key*(1+p*.22),y+depth*(.008+.12*t)]],'#6d786c60',.6+1.6*p);
+function glow(ctx,x,y,r,color) {
+  const light=ctx.createRadialGradient(x,y,0,x,y,r);
+  light.addColorStop(0,color);light.addColorStop(1,'#ff8a2600');
+  ctx.fillStyle=light;ctx.fillRect(x-r,y-r,r*2,r*2);
+}
+
+// Cache the stone grain at one resolution. The cuts between slabs and the
+// lanterns are drawn separately, since they advance with each step.
+function stoneTexture(){
+  const canvas=document.createElement('canvas');
+  canvas.width=1024;canvas.height=400;
+  const ctx=canvas.getContext('2d');
+  const light=ctx.createLinearGradient(0,0,0,400);
+  light.addColorStop(0,'#f4d4a0');light.addColorStop(.15,'#c2ad88');
+  light.addColorStop(.48,'#7e8b7f');light.addColorStop(1,'#233f4a');
+  ctx.fillStyle=light;ctx.fillRect(0,0,1024,400);
+  const reflection=ctx.createLinearGradient(0,0,1024,0);
+  reflection.addColorStop(0,'#122e3dd4');reflection.addColorStop(.4,'#143c490a');
+  reflection.addColorStop(.67,'#ffb0502e');reflection.addColorStop(1,'#112c42cb');
+  ctx.fillStyle=reflection;ctx.fillRect(0,0,1024,400);
+  let seed=43;
+  function sample(){
+    seed=seed*16807%2147483647;
+    return seed/2147483647;
   }
-  for(let side of [-1,1]){
+  for(let i=0;i<6000;i++){
+    const x=sample()*1024,y=sample()*400,r=(1+sample()**5*24)*(.25+y/400);
+    const dark=sample()>.52;
+    ctx.fillStyle=dark?'#0826331a':'#ffdc9a20';
+    ctx.fillRect(x,y,r,1+.08*r);
+    if(i%17===0){
+      shape(ctx,[[x-r,y],[x+r*.4,y-r*.42],[x+r*3,y+r*.26],[x+r,y+r*.37]],dark?'#102f4224':'#fed59714');
+    }
+  }
+  return canvas;
+}
+
+function drawPath(ctx,w,h,step,stone){
+  const horizon=h*.423, depth=h-horizon, mid=w*.5;
+  const half=t=>h*.049+Math.min(w*.40,h*.70)*t;
+  const point=(p,x)=>[mid+x*half(p),horizon+depth*p];
+  ellipse(ctx,mid,horizon,h*.087,h*.015,'#253f49');
+  ellipse(ctx,mid,horizon-h*.004,h*.087,h*.015,'#c5ad81');
+  ctx.save();
+  ctx.beginPath();ctx.moveTo(...point(0,-1));ctx.lineTo(...point(0,1));
+  ctx.lineTo(...point(1,1));ctx.lineTo(...point(1,-1));ctx.closePath();ctx.clip();
+  ctx.drawImage(stone,mid-half(1),horizon,half(1)*2,depth);
+  ctx.restore();
+  // Pavement courses move together in perspective as the player advances.
+  for(let i=0;i<12;i++){
+    const t=((i+step*.77)%12)/12,p=t*t,next=Math.min(1,(t+1/12)**2);
+    const at=point(p,-1),across=point(p,1);
+    stroke(ctx,[at,point(p,-.61),point(p-.006*p,-.55),point(p,.15),point(p+.009*p,.19),point(p,.28),across],'#20373eca',.6+2.7*p);
+    stroke(ctx,[[at[0],at[1]+p*2.5],[across[0],across[1]+p*2.5]],'#ffdf9f9c',.4+1.4*p);
+    for(let col=0;col<3;col++){
+      const x=(i%2?.18:-.15)+(col-1)*.51;
+      const start=point(p,x),end=point(next,x);
+      stroke(ctx,[start,end],'#254d559c',.5+p*2);
+      if((i+col)%2===0){
+        shape(ctx,[start,point(p,x+.35),point(next,x+.35),end],'#ffe3af12');
+      }else if(p>.09){
+        const crack=[start,point(p+.021*p,x-.05),point(p+.034*p,x-.042),point(p+.052*p,x-.13)];
+        stroke(ctx,crack,'#1a343886',.65+1.5*p);
+      }
+    }
+  }
+  for(const side of [-1,1]){
+    shape(ctx,[point(0,side*.83),point(0,side*1.05),point(1,side*1.05),point(1,side*.83)],'#174453bc');
+    for(const x of [.84,.94,1.04]){
+      shape(ctx,[point(0,side*x),point(1,side*(x-.009)),point(1,side*(x+.006))],x===.94?'#fff0ac':'#c59757');
+    }
+    for(let i=0;i<12;i++){
+      const t=((i+step*.77)%12)/12,p=t*t;
+      const offset=.085*p;
+      const z=.047*p;
+      const x=side*.94;
+      shape(ctx,[point(p-z,x),point(p,x+offset),point(p+z,x),point(p,x-offset)],'#103d48','#dca75f',1.7*p);
+      shape(ctx,[point(p-z*.6,x),point(p,x+offset*.5),point(p+z*.6,x),point(p,x-offset*.5)],'#62b8a9');
+    }
     for(let i=0;i<6;i++){
-      const t=((i+step*.40)%6)/6, p=t*t;
-      const base=horizon+depth*p, x=mid+side*half(p)*1.22;
-      const size=h*(.004+.031*p);
-      shape(ctx,[[x-size*.7,base],[x-size*.76,base-size*2.1],[x-size*.36,base-size*2.9],[x+size*.49,base-size*2.7],[x+size*.74,base]],'#5b7067');
-      shape(ctx,[[x-size*.36,base-size*2.9],[x+size*.49,base-size*2.7],[x+size*.33,base-size*2.35],[x-size*.65,base-size*2.34]],'#c6bc94');
+      const t=((i+step*.385)%6)/6,p=t*t;
+      const [x,y]=point(p,side*1.055);
+      const size=h*(.003+.034*p);
+      ctx.save();ctx.translate(x,y);ctx.scale(size,size);
+      shape(ctx,[[-.75,-.3],[.6,0],[-2.52,1.8],[-3.84,1.75]],'#0e253849');
+      ellipse(ctx,0,0,1.4,.28,'#0e364971');
+      shape(ctx,[[-.83,0],[-.57,-2.47],[.53,-2.47],[.83,0]],'#113545');
+      shape(ctx,[[-.77,-.3],[-.56,-2.4],[.05,-2.4],[.1,-.3]],'#4e8886');
+      shape(ctx,[[-.77,-2.4],[-.6,-2.74],[.6,-2.74],[.77,-2.4],[.48,-2.24],[-.49,-2.24]],'#d3aa64');
+      stroke(ctx,[[-.72,-.52],[.72,-.52]],'#d6b474',.13);
+      shape(ctx,[[0,-1.95],[.23,-1.56],[0,-1.1],[-.23,-1.56]],'#c5fff2');
+      shape(ctx,[[0,-3.7],[.32,-3.18],[0,-2.85],[-.32,-3.18]],'#fff0a3');
+      glow(ctx,0,-3.2,1.2,'#ffce69cb');
+      ctx.restore();
     }
   }
 }
@@ -184,24 +261,128 @@ function drawBeast(ctx,boss,w,h,phase,seconds,damage,fall){
   ctx.restore();
 }
 
-function drawShot(ctx,shot,boss,w,h,t){
+// Split the painted armour at its joints once. The arms can then swing around
+// their pauldrons without stretching the sprite or moving the planted feet.
+function guardianLayers(image) {
+  const layer=()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=Math.min(image.naturalWidth,960);
+    const ctx=canvas.getContext('2d');
+    ctx.imageSmoothingQuality='high';
+    const unit=canvas.width/200;
+    ctx.setTransform(unit,0,0,unit,unit*100,unit*100);
+    ctx.drawImage(image,-100,-100,200,200);
+    return ctx;
+  };
+  const body=layer(),arms=[];
+  body.globalCompositeOperation='destination-out';
+  for(const side of [-1,1]){
+    const arm=layer();
+    const seam=[[45,-60],[33,-54],[39,-45],[41,-34],[47,-22],[47,-2],
+      [44,9],[47,15],[54,27],[52,37],[52,46],[55,52],[59,59],[62,67],[100,69],[100,-70]];
+    const polygon=seam.map(([x,y])=>[x*side,y]);
+    arm.globalCompositeOperation='destination-in';
+    shape(arm,polygon,'#fff');
+    shape(body,polygon,'#fff');
+    arms.push(arm.canvas);
+  }
+  const legs=layer();
+  legs.clearRect(-100,-100,200,200);
+  legs.drawImage(body.canvas,-100,-100,200,200);
+  legs.globalCompositeOperation='destination-in';
+  shape(legs,[[-100,17],[-29,12],[-16,18],[0,34],[16,18],[29,12],[100,17],[100,100],[-100,100]],'#fff');
+  shape(body,[[-100,23],[-29,18],[-16,24],[0,40],[16,24],[29,18],[100,23],[100,100],[-100,100]],'#fff');
+  return {body:body.canvas,arms,legs:legs.canvas};
+}
+
+function drawGuardian(ctx,layers,state,w,h,time,damage,fall,reduced){
+  const {boss,phase,projectiles}=state;
+  const x=boss.x*w,y=boss.y*h,rx=boss.rx*w,ry=boss.ry*h;
+  const tired=phase==='tired',dead=phase==='won';
+  const breath=Math.sin(time*(tired?6:2.6));
+  const recoil=reduced?0:Math.sin(Math.PI*damage/.27);
+  const drop=tired?4+breath*2:breath;
+  ctx.save();ctx.translate(x,y);ctx.scale(rx/100,ry/100);
+  ctx.imageSmoothingQuality='medium';
+  ellipse(ctx,0,93,86,11,'#102c3c60');
+  ellipse(ctx,0,94,58,7,'#08172388');
+  if(dead){ctx.translate(0,fall*37);ctx.rotate(fall*-.42);ctx.globalAlpha=1-fall*.4;}
+  ctx.drawImage(layers.legs,-98,-101,196,196);
+  ctx.translate(0,drop-recoil*3);
+  for(const side of [-1,1]){
+    const fired=projectiles.find(p=>(p.fromX>boss.x?1:-1)===side);
+    const kick=fired?Math.max(0,1-(state.time-fired.born)/.36):0;
+    ctx.save();
+    ctx.translate(61*side,-43);
+    if(!reduced)ctx.rotate(side*((tired?.045:-.012)+breath*.012-kick*.24-recoil*.06));
+    ctx.translate(-61*side,43);
+    ctx.drawImage(layers.arms[side===-1?0:1],-98,-101,196,196);
+    if(kick>0)glow(ctx,side*76,36,36*kick,'#ffb01dcf');
+    ctx.restore();
+  }
+  ctx.drawImage(layers.body,-98,-101,196,196);
+  if(!dead){
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    for(const side of [-1,1])glow(ctx,side*6,-54,6,tired?'#ff7f1924':'#ff961986');
+    glow(ctx,0,-20,20+breath*4,tired?'#ff841430':'#ff9a1b8c');
+    if(damage>0)glow(ctx,0,-20,90*damage/.27,'#fff0adde');
+    ctx.restore();
+    if(tired&&!reduced){
+      for(let i=0;i<3;i++){
+        const t=(time*1.6+i/3)%1;
+        ctx.globalAlpha=.5*(1-t);
+        ellipse(ctx,3+t*19,-41-t*13,2+t*5,1+t*3,'#fff5d9');
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function drawShot(ctx,shot,w,h,t){
   const x=shot.x*w,y=shot.y*h,r=shot.r*h;
-  const angle=Math.atan2(y-boss.y*h,x-boss.x*w);
+  const angle=Math.atan2(.91-shot.fromY,(shot.toX-shot.fromX)*w/h);
   ctx.save();ctx.translate(x,y);ctx.rotate(angle);
-  shape(ctx,[[-r*(2.6+shot.progress),0],[-r*.38,-r*.56],[r*.5,0],[-r*.36,r*.55]],'#e67d438e');
-  shape(ctx,[[-r*1.9,0],[-r*.25,-r*.32],[r*.4,0],[-r*.22,r*.33]],'#ffca697d');
-  const halo=ctx.createRadialGradient(0,0,0,0,0,r*1.65);
-  halo.addColorStop(0,'#ffcf74cc');halo.addColorStop(.55,'#ec7c4599');halo.addColorStop(1,'#ffa84b00');
-  ctx.fillStyle=halo;ctx.fillRect(-r*1.65,-r*1.65,r*3.3,r*3.3);
-  ctx.rotate(t*2.2);ctx.scale(r,r);
-  shape(ctx,[[1,0],[.48,.78],[-.34,.95],[-.9,.32],[-.87,-.39],[-.15,-.94],[.65,-.65]],'#f5a03f','#a74928',.10);
-  shape(ctx,[[-.79,-.10],[.04,-.72],[.53,-.27],[.02,.08],[.21,.65],[-.42,.4]],'#fff2a1');
+  const radius=r+Math.max(.025*h,.5*r);
+  const length=r*(2.8+shot.progress);
+  const tail=ctx.createLinearGradient(-length,0,0,0);
+  tail.addColorStop(0,'#ff6c2100');tail.addColorStop(.7,'#ff6827e6');tail.addColorStop(1,'#ffe09b');
+  shape(ctx,[[-length,0],[-r*.42,-r*.76],[r*.64,0],[-r*.42,r*.76]],tail);
+  for(let i=0;i<8;i++){
+    const life=(i*.317+t*1.3)%1;
+    const size=r*(1-life)*.12;
+    ellipse(ctx,-length*life,Math.sin(i*4.2)*r*.7,size*2.1,size,'#ffed8f');
+  }
+  glow(ctx,0,0,1.25*radius,'#ff7010ed');
+  const fire=ctx.createRadialGradient(-r*.22,-r*.27,r*.3,0,0,r*1.21);
+  fire.addColorStop(0,'#fffcc7');fire.addColorStop(.35,'#ffac35');
+  fire.addColorStop(.72,'#df5112');fire.addColorStop(.83,'#8f2b10');fire.addColorStop(1,'#f8400000');
+  ellipse(ctx,0,0,r*1.21,r*1.21,fire);
+  ctx.rotate(t*1.6);
+  ctx.lineWidth=Math.max(1.2,h*.0023);
+  for(let i=0;i<4;i++){
+    ctx.beginPath();ctx.arc(0,0,radius,i*Math.PI/2,i*Math.PI/2+1.2);
+    ctx.strokeStyle='#fff5c7';ctx.stroke();
+  }
+  ctx.scale(.8*r,.8*r);
+  for(let i=0;i<6;i++){
+    ctx.save();ctx.rotate(i*Math.PI/3);
+    shape(ctx,[[.98,-.2],[1.25,0],[1.09,.58],[1.08,.1]],'#ffde7b');
+    ctx.restore();
+  }
+  shape(ctx,[[1,0],[.55,.83],[-.34,.95],[-.94,.32],[-.87,-.42],[-.15,-.94],[.65,-.68]],'#d7481d','#7c321f',.09);
+  shape(ctx,[[.96,0],[.47,.21],[.55,.83],[-.09,.45],[-.91,.32],[-.43,-.02],[-.15,-.94],[.32,-.36]],'#ffac38');
+  shape(ctx,[[0,-.75],[.22,-.2],[.76,0],[.21,.2],[0,.75],[-.2,.23],[-.76,0],[-.22,-.23]],'#fff8cc');
   ctx.restore();
 }
 
 export function createBattleView(canvas,battle,{onFrame}) {
   const ctx=canvas.getContext('2d');
-  const background=document.createElement('canvas');
+  const background=document.createElement('canvas'), valley=new Image();
+  const stone=stoneTexture(), guardian=new Image();
+  let layers;
+  guardian.onload=()=>{layers=guardianLayers(guardian);};
+  guardian.src=new URL('./assets/guardian.webp',import.meta.url).href;
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
   let width=0,height=0,ratio=1,frameId=0,lastFrame=0;
   let seconds=0,hurt=0,hit=0,fall=0,oldHp=battle.state.playerHp;
@@ -216,11 +397,13 @@ export function createBattleView(canvas,battle,{onFrame}) {
     canvas.height=background.height=Math.round(height*ratio);
     const bg=background.getContext('2d');
     bg.setTransform(ratio,0,0,ratio,0,0);
-    paintDistance(bg,width,height);
+    if(valley.naturalWidth)drawValley(bg,valley,width,height);
+    else paintDistance(bg,width,height);
     battle.setAspect(width/height);
   }
 
   function sparks(x,y,amount,color) {
+    if(reducedMotion.matches)return;
     for(let i=0;i<amount;i++){
       const a=TAU*i/amount+Math.random()*.35, speed=.09+Math.random()*.22;
       particles.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-.06,
@@ -254,7 +437,7 @@ export function createBattleView(canvas,battle,{onFrame}) {
     const state=battle.state;
     if(state.playerHp<oldHp)hurt=.43;
     oldHp=state.playerHp;
-    seconds+=dt;
+    if(!reducedMotion.matches)seconds+=dt;
     hit=Math.max(0,hit-dt);hurt=Math.max(0,hurt-dt);
     fall=state.phase==='won'?Math.min(1,fall+dt*1.7):0;
     if(width&&height){
@@ -268,8 +451,10 @@ export function createBattleView(canvas,battle,{onFrame}) {
       const side=state.steps%2===0 ? 1 : -1;
       ctx.save();
       ctx.translate(side*height*.007*lift,height*.011*lift);
-      drawPath(ctx,width,height,state.approach);
-      drawBeast(ctx,state.boss,width,height,state.phase,seconds,hit,fall);
+      drawPath(ctx,width,height,state.approach,stone);
+      if(layers)drawGuardian(ctx,layers,state,width,height,seconds,hit,fall,reducedMotion.matches);
+      else drawBeast(ctx,state.boss,width,height,state.phase,seconds,hit,fall);
+      if(!reducedMotion.matches)sunlight(ctx,width,height,seconds);
       ctx.restore(); // Projectiles, reticle and fingertip use unshifted playfield coordinates.
       if(state.phase==='melee'){
         // Golden reticle brackets mark the actual vulnerable body bounds.
@@ -282,7 +467,7 @@ export function createBattleView(canvas,battle,{onFrame}) {
           ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,a-.13,a+.13);ctx.stroke();
         }
       }
-      for(const shot of state.projectiles)drawShot(ctx,shot,state.boss,width,height,seconds);
+      for(const shot of state.projectiles)drawShot(ctx,shot,width,height,seconds);
       lastShots=state.projectiles.map(({id,x,y})=>({id,x,y}));
       ctx.save();
       particles=particles.filter(p=>p.life>0);
@@ -303,12 +488,8 @@ export function createBattleView(canvas,battle,{onFrame}) {
       }
       const trail=preview||sweep;
       if(trail){
-        ctx.save();ctx.globalAlpha=preview?.9:Math.max(0,sweep.life/.25);
-        const path=[[trail.a.x*width,trail.a.y*height],[trail.b.x*width,trail.b.y*height]];
-        ctx.lineCap='round';
-        stroke(ctx,path,'#203d4488',6);
-        stroke(ctx,path,trail.kind==='damage'||trail.kind==='block'?'#ffdb90':'#fff8d9',2.5);
-        ctx.restore();
+        const start=[trail.a.x*width,trail.a.y*height],end=[trail.b.x*width,trail.b.y*height];
+        drawSlash(ctx,start,end,trail.kind==='damage'||trail.kind==='block',preview?1:sweep.life/.25,height);
       }
       if(pointer){
         const x=pointer.x*width,y=pointer.y*height;
@@ -320,6 +501,8 @@ export function createBattleView(canvas,battle,{onFrame}) {
     frameId=requestAnimationFrame(frame);
   }
 
+  valley.onload=resize;
+  valley.src=new URL('./assets/valley.webp',import.meta.url).href;
   const observer=new ResizeObserver(resize);
   observer.observe(canvas);
   resize();
@@ -328,6 +511,6 @@ export function createBattleView(canvas,battle,{onFrame}) {
     setPointer(point){pointer=point;},
     previewStroke(a,b){preview=a&&b?{a,b}:null;},
     effect,
-    destroy(){observer.disconnect();cancelAnimationFrame(frameId);}
+    destroy(){guardian.onload=valley.onload=null;observer.disconnect();cancelAnimationFrame(frameId);}
   };
 }
